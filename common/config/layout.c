@@ -165,6 +165,7 @@ static void parse_tile(const cJSON *j, lnd_widget_t *w)
 static void parse_dial(const cJSON *j, lnd_widget_t *w)
 {
   lnd_dial_t *d = &w->dial;
+  get_bool(j, "draw_scale", &d->draw_scale);
   int v = d->angle;
   get_int(j, "angle", 10, 360, &v);
   d->angle = (uint16_t)v;
@@ -190,6 +191,9 @@ static void parse_dial(const cJSON *j, lnd_widget_t *w)
   get_u8(j, "minor_w", 1, 20, &d->minor_w);
   get_u8(j, "bezel_w", 0, 60, &d->bezel_w);
   get_u8(j, "needle_width", 1, 30, &d->needle_w);
+  v = d->needle_start;
+  get_int(j, "needle_start", 0, 1000, &v);
+  d->needle_start = (uint16_t)v;
   get_u8(j, "needle_margin", 0, 200, &d->needle_margin);
   get_str(j, "needle_image", d->needle_image, LND_MEDIA_NAME_LEN);
   get_str(j, "bg_image", d->bg_image, LND_MEDIA_NAME_LEN);
@@ -334,6 +338,7 @@ static bool parse_widget(const cJSON *j, lnd_widget_t *w)
     w->dial.bezel_color = 0x555555;
     w->dial.needle_color = 0xC00000;
     w->dial.show_labels = true;
+    w->dial.draw_scale = true;
     w->dial.major_len = 24;
     w->dial.minor_len = 12;
     w->dial.major_w = 4;
@@ -470,6 +475,7 @@ static bool parse(const char *json, lnd_layout_t *l)
     lnd_screen_t *s = &l->screens[l->count];
     s->bg_color = 0x000000;
     get_color(it, "bg_color", &s->bg_color);
+    get_str(it, "bg_image", s->bg_image, sizeof(s->bg_image));
     const cJSON *wj;
     cJSON_ArrayForEach(wj, cJSON_GetObjectItemCaseSensitive(it, "widgets"))
     {

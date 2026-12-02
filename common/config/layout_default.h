@@ -11,8 +11,8 @@
 //
 // LND_LAYOUT_DEFAULT_JSON_WIDE is the one for the 1600x720 panel of the ESP32-P4 board (layout.c picks it there),
 // after the cluster of the p4_production_test project:
-//   1. Cluster  speed and rpm dials, oil temperature / pressure bars and three readouts between them, fuel and
-//               coolant tracks under the dials
+//   1. Cluster  on the original's artwork (media_p4/p4_cluster.bin): needles and numbers of the speed and rpm
+//               dials, oil temperature / pressure bars, three readouts in the middle column, fuel and coolant lamps
 //   2. Track    an rpm band across the top, the speed in big digits, four readouts
 //   3. Data     speed and rpm bars, the signals as numbers in a grid
 #define LND_LAYOUT_DEFAULT_JSON \
@@ -141,99 +141,97 @@
     "2a2a\"},{\"from\":11.5,\"to\":12.4,\"color\":\"#ffb000\",\"fill\":false},{\"from\":15,\"to\":16,\"color\":\"#ff2a2a\"}]" \
     "},{\"name\":\"fuel_level\",\"title\":\"FUEL\",\"unit\":\"%\",\"min\":0,\"max\":100,\"decimals\":0,\"zones\":[{\"from\":0,\"" \
     "to\":10,\"color\":\"#ff2a2a\"},{\"from\":10,\"to\":20,\"color\":\"#ffb000\",\"fill\":false}]}],\"screens\":[{\"bg_colo" \
-    "r\":\"#000000\",\"widgets\":[{\"type\":\"dial\",\"x\":70,\"y\":74,\"w\":604,\"signal\":\"speed\",\"bg_color\":\"#000000\",\"" \
-    "angle\":240,\"rotation\":150,\"ticks\":17,\"major_every\":2,\"label_font\":\"russo_40\",\"label_color\":\"#ffa320\"" \
-    ",\"tick_color\":\"#ffa320\",\"minor_color\":\"#8a6a2a\",\"major_len\":20,\"minor_len\":10,\"major_w\":5,\"minor_w\":" \
-    "3,\"label_gap\":4,\"bezel_w\":3,\"bezel_color\":\"#8a6a2a\",\"needle_color\":\"#ffe9a8\",\"needle_w\":6,\"needle_ma" \
-    "rgin\":24,\"needle_image\":\"\",\"show_hub\":true,\"hub_d\":26,\"zone_w\":12,\"zone_offset\":0,\"zone_opa\":255,\"ce" \
-    "nter_value\":true,\"cv_font\":\"russo_64\",\"cv_color\":\"#ffe9a8\",\"cv_dy\":95,\"center_text\":\"km/h\",\"ct_font\"" \
-    ":\"russo_28\",\"ct_color\":\"#ffa320\",\"ct_dy\":160},{\"type\":\"dial\",\"x\":926,\"y\":74,\"w\":604,\"signal\":\"rpm\",\"" \
-    "bg_color\":\"#000000\",\"angle\":240,\"rotation\":150,\"ticks\":17,\"major_every\":2,\"label_font\":\"russo_40\",\"l" \
-    "abel_color\":\"#ffa320\",\"tick_color\":\"#ffa320\",\"minor_color\":\"#8a6a2a\",\"major_len\":20,\"minor_len\":10,\"" \
-    "major_w\":5,\"minor_w\":3,\"label_gap\":4,\"bezel_w\":3,\"bezel_color\":\"#8a6a2a\",\"needle_color\":\"#ffe9a8\",\"n" \
-    "eedle_w\":6,\"needle_margin\":24,\"needle_image\":\"\",\"show_hub\":true,\"hub_d\":26,\"zone_w\":12,\"zone_offset\"" \
-    ":0,\"zone_opa\":255,\"center_value\":true,\"cv_font\":\"russo_64\",\"cv_color\":\"#ffe9a8\",\"cv_dy\":95,\"center_t" \
-    "ext\":\"r/min\",\"ct_font\":\"russo_28\",\"ct_color\":\"#ffa320\",\"ct_dy\":160,\"label_div\":1000,\"round\":50},{\"ty" \
-    "pe\":\"bar\",\"x\":684,\"y\":248,\"w\":34,\"h\":230,\"signal\":\"oil_temp\",\"vertical\":true,\"color\":\"#ffa320\",\"bg_c" \
-    "olor\":\"#241a0a\",\"bg_opa\":255,\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":2,\"zone_color\":true,\"mar" \
-    "k_step\":0},{\"type\":\"bar\",\"x\":882,\"y\":248,\"w\":34,\"h\":230,\"signal\":\"oil_press\",\"vertical\":true,\"color\"" \
-    ":\"#ffa320\",\"bg_color\":\"#241a0a\",\"bg_opa\":255,\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":2,\"zone_" \
-    "color\":true,\"mark_step\":0},{\"type\":\"text\",\"x\":680,\"y\":486,\"text\":\"OIL T\",\"font\":\"14\",\"color\":\"#ffa32" \
-    "0\"},{\"type\":\"text\",\"x\":878,\"y\":486,\"text\":\"OIL P\",\"font\":\"14\",\"color\":\"#ffa320\"},{\"type\":\"segments\"," \
-    "\"x\":222,\"y\":690,\"w\":300,\"h\":20,\"signal\":\"fuel_level\",\"count\":12,\"gap\":3,\"radius\":2,\"color\":\"#ffa320\"" \
-    ",\"off_color\":\"#241a0a\",\"zone_color\":true},{\"type\":\"text\",\"x\":196,\"y\":686,\"text\":\"E\",\"font\":\"20\",\"col" \
-    "or\":\"#ffa320\"},{\"type\":\"text\",\"x\":532,\"y\":686,\"text\":\"F\",\"font\":\"20\",\"color\":\"#ffa320\"},{\"type\":\"tex" \
-    "t\",\"x\":100,\"y\":688,\"text\":\"FUEL\",\"font\":\"14\",\"color\":\"#ffa320\"},{\"type\":\"segments\",\"x\":1078,\"y\":690," \
-    "\"w\":300,\"h\":20,\"signal\":\"coolant\",\"count\":12,\"gap\":3,\"radius\":2,\"color\":\"#ffa320\",\"off_color\":\"#241a" \
-    "0a\",\"zone_color\":true},{\"type\":\"text\",\"x\":1052,\"y\":686,\"text\":\"C\",\"font\":\"20\",\"color\":\"#ffa320\"},{\"t" \
-    "ype\":\"text\",\"x\":1388,\"y\":686,\"text\":\"H\",\"font\":\"20\",\"color\":\"#ffa320\"},{\"type\":\"text\",\"x\":1440,\"y\":6" \
-    "88,\"text\":\"TEMP\",\"font\":\"14\",\"color\":\"#ffa320\"},{\"type\":\"tile\",\"x\":728,\"y\":180,\"w\":144,\"h\":100,\"sign" \
-    "al\":\"boost\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8" \
-    "a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"14\",\"unit_font\":\"14\",\"title_color\":\"#ffa320\",\"unit_c" \
-    "olor\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":728,\"y\":292,\"w\":144,\"h\":100,\"si" \
-    "gnal\":\"afr\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8" \
-    "a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"14\",\"unit_font\":\"14\",\"title_color\":\"#ffa320\",\"unit_c" \
-    "olor\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":728,\"y\":404,\"w\":144,\"h\":100,\"si" \
-    "gnal\":\"vbat\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#" \
-    "8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"14\",\"unit_font\":\"14\",\"title_color\":\"#ffa320\",\"unit_" \
-    "color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true}]},{\"bg_color\":\"#000000\",\"widgets\":[{\"type\":\"bar\"," \
-    "\"x\":140,\"y\":150,\"w\":1170,\"h\":70,\"signal\":\"rpm\",\"color\":\"#ffa320\",\"bg_color\":\"#241a0a\",\"bg_opa\":255,\"" \
-    "border_w\":2,\"border_color\":\"#8a6a2a\",\"radius\":4,\"zone_color\":true,\"mark_step\":1000,\"mark_div\":1000,\"" \
-    "mark_font\":\"russo_28\",\"mark_color\":\"#ffa320\",\"mark_gap\":8},{\"type\":\"tile\",\"x\":1348,\"y\":150,\"w\":196,\"" \
-    "h\":104,\"signal\":\"rpm\",\"font\":\"russo_40\",\"color\":\"#ffe9a8\",\"bg_color\":\"#0b0906\",\"border_w\":2,\"border_" \
-    "color\":\"#ffa320\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa32" \
-    "0\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true,\"round\":50},{\"type\":\"value\",\"x\":400,\"y\":3" \
-    "30,\"w\":440,\"signal\":\"speed\",\"font\":\"speed160\",\"color\":\"#ffe9a8\"},{\"type\":\"text\",\"x\":585,\"y\":500,\"tex" \
-    "t\":\"km/h\",\"font\":\"russo_28\",\"color\":\"#ffa320\"},{\"type\":\"tile\",\"x\":960,\"y\":330,\"w\":260,\"h\":100,\"signa" \
-    "l\":\"boost\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a" \
-    "6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_co" \
-    "lor\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":960,\"y\":442,\"w\":260,\"h\":100,\"sig" \
-    "nal\":\"oil_press\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color" \
-    "\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"u" \
-    "nit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true,\"unit\":\"bar\",\"div\":100,\"decimals\":1},{\"type\":\"" \
-    "tile\",\"x\":60,\"y\":580,\"w\":280,\"h\":110,\"signal\":\"coolant\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_colo" \
-    "r\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"uni" \
-    "t_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type" \
-    "\":\"tile\",\"x\":1260,\"y\":580,\"w\":280,\"h\":110,\"signal\":\"fuel_level\",\"font\":\"russo_40\",\"color\":\"#f5c542\"," \
-    "\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"" \
-    "20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true" \
-    "}]},{\"bg_color\":\"#000000\",\"widgets\":[{\"type\":\"text\",\"x\":120,\"y\":70,\"text\":\"SPEED\",\"font\":\"26\",\"color" \
-    "\":\"#ffa320\"},{\"type\":\"text\",\"x\":120,\"y\":138,\"text\":\"RPM\",\"font\":\"26\",\"color\":\"#ffa320\"},{\"type\":\"bar" \
-    "\",\"x\":330,\"y\":64,\"w\":1090,\"h\":46,\"signal\":\"speed\",\"color\":\"#ffa320\",\"bg_color\":\"#241a0a\",\"bg_opa\":25" \
-    "5,\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":3,\"mark_step\":0},{\"type\":\"bar\",\"x\":330,\"y\":132,\"w\":" \
-    "1090,\"h\":46,\"signal\":\"rpm\",\"color\":\"#ffa320\",\"bg_color\":\"#241a0a\",\"bg_opa\":255,\"border_w\":1,\"border_" \
-    "color\":\"#8a6a2a\",\"radius\":3,\"zone_color\":true,\"mark_step\":0},{\"type\":\"tile\",\"x\":120,\"y\":250,\"w\":330," \
-    "\"h\":134,\"signal\":\"speed\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"bord" \
-    "er_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ff" \
-    "a320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":465,\"y\":250,\"w\":33" \
-    "0,\"h\":134,\"signal\":\"rpm\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"bord" \
-    "er_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ff" \
-    "a320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true,\"round\":50},{\"type\":\"tile\",\"x\":810,\"y\"" \
-    ":250,\"w\":330,\"h\":134,\"signal\":\"boost\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"bord" \
-    "er_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"titl" \
-    "e_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":1155," \
-    "\"y\":250,\"w\":330,\"h\":134,\"signal\":\"afr\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"bor" \
-    "der_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"tit" \
-    "le_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":120," \
-    "\"y\":400,\"w\":330,\"h\":134,\"signal\":\"coolant\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\"," \
-    "\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\"," \
-    "\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":" \
-    "465,\"y\":400,\"w\":330,\"h\":134,\"signal\":\"oil_temp\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0" \
-    "906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":" \
-    "\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\"" \
-    ",\"x\":810,\"y\":400,\"w\":330,\"h\":134,\"signal\":\"oil_press\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\"" \
-    ":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_" \
-    "font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true,\"unit\":\"b" \
-    "ar\",\"div\":100,\"decimals\":1},{\"type\":\"tile\",\"x\":1155,\"y\":400,\"w\":330,\"h\":134,\"signal\":\"iat\",\"font\":\"r" \
+    "r\":\"#000000\",\"bg_image\":\"p4_cluster.bin\",\"widgets\":[{\"type\":\"dial\",\"x\":70,\"y\":74,\"w\":604,\"signal\":\"s" \
+    "peed\",\"bg_color\":\"#000000\",\"angle\":240,\"rotation\":150,\"ticks\":17,\"major_every\":2,\"label_font\":\"russo" \
+    "_40\",\"label_color\":\"#ffa320\",\"tick_color\":\"#ffa320\",\"minor_color\":\"#8a6a2a\",\"major_len\":20,\"minor_le" \
+    "n\":10,\"major_w\":5,\"minor_w\":3,\"label_gap\":4,\"bezel_w\":3,\"bezel_color\":\"#8a6a2a\",\"needle_color\":\"#ffe" \
+    "9a8\",\"needle_width\":8,\"needle_margin\":14,\"needle_image\":\"\",\"show_hub\":false,\"hub_d\":26,\"zone_w\":12,\"" \
+    "zone_offset\":0,\"zone_opa\":255,\"center_value\":true,\"cv_font\":\"48\",\"cv_color\":\"#ffe9a8\",\"cv_dy\":-30,\"c" \
+    "enter_text\":\"\",\"ct_font\":\"russo_28\",\"ct_color\":\"#ffa320\",\"ct_dy\":160,\"draw_scale\":false,\"needle_star" \
+    "t\":190},{\"type\":\"dial\",\"x\":926,\"y\":74,\"w\":604,\"signal\":\"rpm\",\"bg_color\":\"#000000\",\"angle\":240,\"rotat" \
+    "ion\":150,\"ticks\":17,\"major_every\":2,\"label_font\":\"russo_40\",\"label_color\":\"#ffa320\",\"tick_color\":\"#f" \
+    "fa320\",\"minor_color\":\"#8a6a2a\",\"major_len\":20,\"minor_len\":10,\"major_w\":5,\"minor_w\":3,\"label_gap\":4,\"" \
+    "bezel_w\":3,\"bezel_color\":\"#8a6a2a\",\"needle_color\":\"#ffe9a8\",\"needle_width\":8,\"needle_margin\":14,\"nee" \
+    "dle_image\":\"\",\"show_hub\":false,\"hub_d\":26,\"zone_w\":12,\"zone_offset\":0,\"zone_opa\":255,\"center_value\":" \
+    "true,\"cv_font\":\"48\",\"cv_color\":\"#ffe9a8\",\"cv_dy\":-30,\"center_text\":\"\",\"ct_font\":\"russo_28\",\"ct_color" \
+    "\":\"#ffa320\",\"ct_dy\":160,\"round\":50,\"draw_scale\":false,\"needle_start\":190},{\"type\":\"bar\",\"x\":678,\"y\":" \
+    "248,\"w\":34,\"h\":248,\"signal\":\"oil_temp\",\"vertical\":true,\"color\":\"#ffa320\",\"bg_color\":\"#241a0a\",\"bg_op" \
+    "a\":255,\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":2,\"zone_color\":true,\"mark_step\":0},{\"type\":\"ba" \
+    "r\",\"x\":886,\"y\":248,\"w\":34,\"h\":248,\"signal\":\"oil_press\",\"vertical\":true,\"color\":\"#ffa320\",\"bg_color\":" \
+    "\"#241a0a\",\"bg_opa\":255,\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":2,\"zone_color\":true,\"mark_step" \
+    "\":0},{\"type\":\"text\",\"x\":897,\"y\":172,\"text\":\"bar\",\"font\":\"14\",\"color\":\"#ffa320\"},{\"type\":\"segments\",\"" \
+    "x\":275,\"y\":526,\"w\":190,\"h\":22,\"signal\":\"fuel_level\",\"count\":12,\"gap\":3,\"radius\":2,\"color\":\"#ffa320\"," \
+    "\"off_color\":\"#241a0a\",\"zone_color\":true},{\"type\":\"segments\",\"x\":1131,\"y\":526,\"w\":190,\"h\":22,\"signal\"" \
+    ":\"coolant\",\"count\":12,\"gap\":3,\"radius\":2,\"color\":\"#ffa320\",\"off_color\":\"#241a0a\",\"zone_color\":true}," \
+    "{\"type\":\"tile\",\"x\":720,\"y\":192,\"w\":158,\"h\":94,\"signal\":\"boost\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"" \
+    "bg_color\":\"#000000\",\"border_w\":0,\"border_color\":\"#8a6a2a\",\"radius\":0,\"accent\":\"none\",\"title_font\":\"1" \
+    "4\",\"unit_font\":\"14\",\"title_color\":\"#ffa320\",\"unit_color\":\"#ffa320\",\"zone_color\":true,\"zone_bg\":true," \
+    "\"text\":\"BOOST\",\"pad\":6,\"title_dx\":51,\"title_dy\":-68,\"value_dy\":23},{\"type\":\"tile\",\"x\":720,\"y\":300,\"w" \
+    "\":158,\"h\":100,\"signal\":\"afr\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#000000\",\"border_w\":0,\"" \
+    "border_color\":\"#8a6a2a\",\"radius\":0,\"accent\":\"none\",\"title_font\":\"14\",\"unit_font\":\"14\",\"title_color\":" \
+    "\"#ffa320\",\"unit_color\":\"#ffa320\",\"zone_color\":true,\"zone_bg\":true,\"text\":\"AFR\",\"pad\":6,\"title_dx\":59" \
+    ",\"title_dy\":-74,\"value_dy\":26},{\"type\":\"tile\",\"x\":720,\"y\":416,\"w\":158,\"h\":96,\"signal\":\"vbat\",\"font\":" \
+    "\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#000000\",\"border_w\":0,\"border_color\":\"#8a6a2a\",\"radius\":0,\"" \
+    "accent\":\"none\",\"title_font\":\"14\",\"unit_font\":\"14\",\"title_color\":\"#ffa320\",\"unit_color\":\"#ffa320\",\"zo" \
+    "ne_color\":true,\"zone_bg\":true,\"text\":\"BATTERY\",\"pad\":6,\"title_dx\":42,\"title_dy\":-70,\"value_dy\":24}]}" \
+    ",{\"bg_color\":\"#000000\",\"widgets\":[{\"type\":\"bar\",\"x\":140,\"y\":150,\"w\":1170,\"h\":70,\"signal\":\"rpm\",\"colo" \
+    "r\":\"#ffa320\",\"bg_color\":\"#241a0a\",\"bg_opa\":255,\"border_w\":2,\"border_color\":\"#8a6a2a\",\"radius\":4,\"zon" \
+    "e_color\":true,\"mark_step\":1000,\"mark_div\":1000,\"mark_font\":\"russo_28\",\"mark_color\":\"#ffa320\",\"mark_g" \
+    "ap\":8},{\"type\":\"tile\",\"x\":1348,\"y\":150,\"w\":196,\"h\":104,\"signal\":\"rpm\",\"font\":\"russo_40\",\"color\":\"#ff" \
+    "e9a8\",\"bg_color\":\"#0b0906\",\"border_w\":2,\"border_color\":\"#ffa320\",\"radius\":4,\"accent\":\"none\",\"title_f" \
+    "ont\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg" \
+    "\":true,\"round\":50},{\"type\":\"value\",\"x\":400,\"y\":330,\"w\":440,\"signal\":\"speed\",\"font\":\"speed160\",\"color" \
+    "\":\"#ffe9a8\"},{\"type\":\"text\",\"x\":585,\"y\":500,\"text\":\"km/h\",\"font\":\"russo_28\",\"color\":\"#ffa320\"},{\"typ" \
+    "e\":\"tile\",\"x\":960,\"y\":330,\"w\":260,\"h\":100,\"signal\":\"boost\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_c" \
+    "olor\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"" \
+    "unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"t" \
+    "ype\":\"tile\",\"x\":960,\"y\":442,\"w\":260,\"h\":100,\"signal\":\"oil_press\",\"font\":\"russo_40\",\"color\":\"#f5c542\"" \
+    ",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":" \
+    "\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":tru" \
+    "e,\"unit\":\"bar\",\"div\":100,\"decimals\":1},{\"type\":\"tile\",\"x\":60,\"y\":580,\"w\":280,\"h\":110,\"signal\":\"coola" \
+    "nt\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"" \
+    "radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#" \
+    "6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":1260,\"y\":580,\"w\":280,\"h\":110,\"signal\":\"" \
+    "fuel_level\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8" \
+    "a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_c" \
+    "olor\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true}]},{\"bg_color\":\"#000000\",\"widgets\":[{\"type\":\"text\"," \
+    "\"x\":120,\"y\":70,\"text\":\"SPEED\",\"font\":\"26\",\"color\":\"#ffa320\"},{\"type\":\"text\",\"x\":120,\"y\":138,\"text\":\"" \
+    "RPM\",\"font\":\"26\",\"color\":\"#ffa320\"},{\"type\":\"bar\",\"x\":330,\"y\":64,\"w\":1090,\"h\":46,\"signal\":\"speed\",\"c" \
+    "olor\":\"#ffa320\",\"bg_color\":\"#241a0a\",\"bg_opa\":255,\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":3,\"" \
+    "mark_step\":0},{\"type\":\"bar\",\"x\":330,\"y\":132,\"w\":1090,\"h\":46,\"signal\":\"rpm\",\"color\":\"#ffa320\",\"bg_col" \
+    "or\":\"#241a0a\",\"bg_opa\":255,\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":3,\"zone_color\":true,\"mark_" \
+    "step\":0},{\"type\":\"tile\",\"x\":120,\"y\":250,\"w\":330,\"h\":134,\"signal\":\"speed\",\"font\":\"russo_40\",\"color\":\"" \
+    "#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"titl" \
+    "e_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone" \
+    "_bg\":true},{\"type\":\"tile\",\"x\":465,\"y\":250,\"w\":330,\"h\":134,\"signal\":\"rpm\",\"font\":\"russo_40\",\"color\":\"" \
+    "#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"titl" \
+    "e_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone" \
+    "_bg\":true,\"round\":50},{\"type\":\"tile\",\"x\":810,\"y\":250,\"w\":330,\"h\":134,\"signal\":\"boost\",\"font\":\"russo_" \
+    "40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\"" \
+    ":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_colo" \
+    "r\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":1155,\"y\":250,\"w\":330,\"h\":134,\"signal\":\"afr\",\"font\":\"russo" \
+    "_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent" \
+    "\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_col" \
+    "or\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":120,\"y\":400,\"w\":330,\"h\":134,\"signal\":\"coolant\",\"font\":\"r" \
     "usso_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"ac" \
     "cent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone" \
-    "_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":292,\"y\":550,\"w\":330,\"h\":134,\"signal\":\"fuel_press\",\"f" \
-    "ont\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius" \
-    "\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b" \
-    "\",\"zone_color\":true,\"zone_bg\":true,\"unit\":\"bar\",\"div\":100,\"decimals\":1},{\"type\":\"tile\",\"x\":637,\"y\":5" \
-    "50,\"w\":330,\"h\":134,\"signal\":\"vbat\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_" \
-    "w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_c" \
-    "olor\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":982,\"y\":" \
-    "550,\"w\":330,\"h\":134,\"signal\":\"fuel_level\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"" \
-    "border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"" \
-    "title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true}]}]}"
+    "_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":465,\"y\":400,\"w\":330,\"h\":134,\"signal\":\"oil_temp\",\"fon" \
+    "t\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":" \
+    "4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\"," \
+    "\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":810,\"y\":400,\"w\":330,\"h\":134,\"signal\":\"oil_press" \
+    "\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"ra" \
+    "dius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b" \
+    "6b6b\",\"zone_color\":true,\"zone_bg\":true,\"unit\":\"bar\",\"div\":100,\"decimals\":1},{\"type\":\"tile\",\"x\":1155," \
+    "\"y\":400,\"w\":330,\"h\":134,\"signal\":\"iat\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"bor" \
+    "der_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"tit" \
+    "le_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":292," \
+    "\"y\":550,\"w\":330,\"h\":134,\"signal\":\"fuel_press\",\"font\":\"russo_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b090" \
+    "6\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"2" \
+    "0\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":true,\"zone_bg\":true,\"unit\":\"bar\",\"div" \
+    "\":100,\"decimals\":1},{\"type\":\"tile\",\"x\":637,\"y\":550,\"w\":330,\"h\":134,\"signal\":\"vbat\",\"font\":\"russo_40\"" \
+    ",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"accent\":\"n" \
+    "one\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_color\":" \
+    "true,\"zone_bg\":true},{\"type\":\"tile\",\"x\":982,\"y\":550,\"w\":330,\"h\":134,\"signal\":\"fuel_level\",\"font\":\"ru" \
+    "sso_40\",\"color\":\"#f5c542\",\"bg_color\":\"#0b0906\",\"border_w\":1,\"border_color\":\"#8a6a2a\",\"radius\":4,\"acc" \
+    "ent\":\"none\",\"title_font\":\"20\",\"unit_font\":\"20\",\"title_color\":\"#ffa320\",\"unit_color\":\"#6b6b6b\",\"zone_" \
+    "color\":true,\"zone_bg\":true}]}]}"

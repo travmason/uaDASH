@@ -61,6 +61,9 @@ dkms.conf
 # for tools/build_release.py - the *.exe rule above would otherwise hide it.
 !tools/vendor/esptool.exe
 
+# Preview written by tools/mk_p4_background.py
+tools/art/p4_cluster_preview.png
+
 # Temporary per-board verification builds
 build_chk_*/
 

@@ -3,7 +3,7 @@
 // the lists show what the layout uses.
 const THUMB = 88;
 
-let media = { files: [], total: 0, used: 0, max_file: 1000000 };
+let media = { files: [], total: 0, used: 0, max_file: 2400000 };
 let usedNames = new Set();
 let pending = null;     // { buf, w, h, alpha, kind: 'image' | 'font', px } of the picked file
 const fontPx = {};      // name -> { size, px }: the size of an uploaded font, read from its header
@@ -105,6 +105,14 @@ async function loadAll() {
   loadFontInfo();
 }
 
+// The screen's size, for pictures converted as a screen background.
+let screenSize = { w: 800, h: 480 };
+api('GET', '/api/status').then((r) => {
+  if (r.ok && r.data.screen && r.data.screen.w > 0) screenSize = { w: r.data.screen.w, h: r.data.screen.h };
+  $('screenSize').textContent = '(' + screenSize.w + '×' + screenSize.h + ')';
+});
+$('asBg').addEventListener('change', () => $('file').dispatchEvent(new Event('change')));   // convert the chosen file again
+
 $('file').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   pending = null;
@@ -124,7 +132,7 @@ $('file').addEventListener('change', async (e) => {
       if (!LvBin.decode(buf)) throw new Error(t('media_err_bin'));
       conv = { buf, w: 0, h: 0, alpha: false, kind: 'image' };
     } else {
-      conv = Object.assign(await LvBin.fromImageFile(file), { kind: 'image' });
+      conv = Object.assign(await LvBin.fromImageFile(file, $('asBg').checked ? screenSize : null), { kind: 'image' });
     }
     if (conv.buf.byteLength > media.max_file) throw new Error(t('media_too_large'));
     pending = conv;

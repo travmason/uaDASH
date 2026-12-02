@@ -141,7 +141,7 @@ def bench_payload():
 
 
 MEDIA_DIR = os.path.join(ROOT, "media")
-MEDIA_MAX_FILE = 1000000   # LND_MEDIA_MAX_FILE
+MEDIA_MAX_FILE = 2400000   # LND_MEDIA_MAX_FILE
 MEDIA_TOTAL = 0x8E0000     # the size of the media partition
 MEDIA_NAME_RE = re.compile(r"^(?!\.)[A-Za-z0-9._-]{1,31}$")
 media = {}                 # file name -> bytes; starts with what is flashed from media/
@@ -876,14 +876,14 @@ Handler.extensions_map.update({
 
 
 def load_media():
-    if os.path.isdir(MEDIA_DIR):
-        for n in sorted(os.listdir(MEDIA_DIR)):
+    # The P4 board's media partition also holds media_p4/ (the background of its cluster screen).
+    for d in [MEDIA_DIR] + ([os.path.join(ROOT, "media_p4")] if P4 else []):
+        for n in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             if MEDIA_NAME_RE.match(n):
-                media[n] = open(os.path.join(MEDIA_DIR, n), "rb").read()
+                media[n] = open(os.path.join(d, n), "rb").read()
 
 
 def main():
-    load_media()
     args = sys.argv[1:]
     if "--password" in args:
         i = args.index("--password")
@@ -895,6 +895,7 @@ def main():
     if "--p4" in args:
         args.remove("--p4")
         P4 = True
+    load_media()
     port = int(args[0]) if args else 8088
 
     if not os.path.isdir(WWW_DIR):

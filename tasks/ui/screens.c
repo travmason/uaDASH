@@ -64,6 +64,7 @@ typedef struct {
 
 typedef struct {
   lv_obj_t *scr;
+  lnd_media_image_t *bg;  // the screen's background picture, NULL - none
   lnd_layout_t layout;  // widgets point into it
   ui_widget_t w[LND_LAYOUT_MAX_WIDGETS];
   int w_count;
@@ -263,7 +264,9 @@ static lv_obj_t *centred_label(lv_obj_t *parent, const char *font, uint32_t colo
   return l;
 }
 
-static void build_dial(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
+// The dial's own scale: the disc with the bezel, the zone bands, ticks and labels. Left out with
+// "draw_scale": false, when the screen's background picture carries them.
+static void build_dial_scale(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
 {
   const lnd_dial_t *dl = &c->dial;
   const int d = c->w;
@@ -353,9 +356,19 @@ static void build_dial(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
   lv_obj_set_style_line_width(scale, dl->minor_w, LV_PART_ITEMS);
   lv_obj_set_style_line_color(scale, lv_color_hex(dl->tick_color), LV_PART_INDICATOR);
   lv_obj_set_style_line_color(scale, lv_color_hex(dl->minor_color), LV_PART_ITEMS);
+}
 
+static void build_dial(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
+{
+  const lnd_dial_t *dl = &c->dial;
+  const int d = c->w;
+  const int inner = d - 2 * dl->bezel_w;
   w->cx = c->x + d / 2.0f;
   w->cy = c->y + d / 2.0f;
+  if (dl->draw_scale)
+  {
+    build_dial_scale(u, w, c);
+  }
 
   // numbers in the middle (under the needle, so the hub stays on top)
   if (dl->center_value)
@@ -427,10 +440,13 @@ static void needle_set(ui_widget_t *w, int32_t pos)
     return;
   }
   const float ang = (float)(dl->rotation + dl->angle * pos / (float)RES) * (float)M_PI / 180.0f;
-  const float tx = w->cx + w->len * cosf(ang), ty = w->cy + w->len * sinf(ang);
-  const float x0 = fminf(w->cx, tx), y0 = fminf(w->cy, ty);
+  const float c = cosf(ang), s = sinf(ang);
+  const float start = fminf((float)dl->needle_start, w->len);  // from the centre, or from needle_start out
+  const float sx = w->cx + start * c, sy = w->cy + start * s;
+  const float tx = w->cx + w->len * c, ty = w->cy + w->len * s;
+  const float x0 = fminf(sx, tx), y0 = fminf(sy, ty);
 
-  w->needle_pts[0] = (lv_point_precise_t){w->cx - x0, w->cy - y0};
+  w->needle_pts[0] = (lv_point_precise_t){sx - x0, sy - y0};
   w->needle_pts[1] = (lv_point_precise_t){tx - x0, ty - y0};
   lv_line_set_points_mutable(w->obj, w->needle_pts, 2);
   lv_obj_set_pos(w->obj, (int32_t)x0, (int32_t)y0);
@@ -543,7 +559,8 @@ static void destroy_screen(ui_screen_t *u)
   {
     lv_obj_delete(u->scr);
   }
-  bool had_media = false;
+  bool had_media = u->bg != NULL;
+  lnd_media_image_free(u->bg);
   for (int i = 0; i < u->w_count; i++)
   {
     for (int k = 0; k < 2; k++)
@@ -574,6 +591,25 @@ static ui_screen_t *build_screen(const lnd_layout_t *layout, int index)
   lv_obj_set_scrollable(u->scr, false);
   lv_obj_set_style_bg_color(u->scr, lv_color_hex(sc->bg_color), 0);
   lv_obj_set_style_bg_opa(u->scr, LV_OPA_COVER, 0);
+
+  // The background picture: drawn as it is at 0,0, under every widget. Unscaled, unrotated and not
+  // clipped to a shape, a redraw of it is a plain copy of the rows needed (cheap, unlike a dial's
+  // disc picture, which is masked to the circle).
+  if (sc->bg_image[0] != '\0')
+  {
+    u->bg = lnd_media_image_load(sc->bg_image, 0);
+    if (u->bg != NULL)
+    {
+      lv_obj_t *bg = lv_image_create(u->scr);
+      lv_obj_set_clickable(bg, false);
+      lv_image_set_src(bg, &u->bg->dsc);
+      lv_obj_set_pos(bg, 0, 0);
+    }
+    else
+    {
+      ESP_LOGW(TAG, "screen background \"%s\" not found", sc->bg_image);
+    }
+  }
 
   for (int i = 0; i < sc->widget_count; i++)
   {

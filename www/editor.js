@@ -40,10 +40,10 @@ const DEFAULTS = {
           accent: 'none', accent_w: 26, accent_color: '#9a9a9a', zone_bg: false, zone_accent: false, zone_border: false },
   value: { w: 150, font: '48', color: AMBER, decimals: -1, div: 1, round: 0, zone_color: false },
   text: { font: '20', color: '#ffffff' },
-  dial: { w: 460, bg_color: '#1c1c1c', angle: 270, rotation: 90, ticks: 41, major_every: 5, label_div: 1, label_font: '36',
+  dial: { w: 460, draw_scale: true, bg_color: '#1c1c1c', angle: 270, rotation: 90, ticks: 41, major_every: 5, label_div: 1, label_font: '36',
           label_color: AMBER, tick_color: '#ffffff', minor_color: '#808080', bezel_color: '#555555', needle_color: '#c00000',
           show_labels: true, label_gap: 0, major_len: 24, minor_len: 12, major_w: 4, minor_w: 2, bezel_w: 14,
-          needle_width: 8, needle_margin: 70, show_hub: true, hub_d: 30, zone_w: 66, zone_offset: 0, zone_opa: 255,
+          needle_width: 8, needle_margin: 70, needle_start: 0, show_hub: true, hub_d: 30, zone_w: 66, zone_offset: 0, zone_opa: 255,
           center_value: false, cv_font: '36', cv_color: '#ffffff', cv_dx: 0, cv_dy: 0, center_text: '', ct_font: '20', ct_color: '#9e9e9e', ct_dx: 0, ct_dy: 0,
           needle_image: '', bg_image: '', pivot_x: 34, pivot_y: 22, needle_scale: 256,
           decimals: -1, div: 1, round: 0, zone_color: false },
@@ -69,9 +69,10 @@ function previewImage(name) {
     im.onload = () => { imgCache[name] = { url: im.src, w: im.naturalWidth, h: im.naturalHeight }; renderStage(); };
     im.src = '/needles/' + name + '.png';
   } else {
-    fetch('/media/' + encodeURIComponent(name) + (mediaSizes[name] > 100000 ? '?s=2' : ''), { cache: 'no-store' }).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => {
+    const k = mediaSizes[name] > 100000 ? 2 : 1;   // a big picture comes at half size (quicker); w / h stay the real ones
+    fetch('/media/' + encodeURIComponent(name) + (k > 1 ? '?s=' + k : ''), { cache: 'no-store' }).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => {
       const c = buf && LvBin.decode(buf);
-      if (c) { imgCache[name] = { url: c.toDataURL('image/png'), w: c.width, h: c.height }; renderStage(); }
+      if (c) { imgCache[name] = { url: c.toDataURL('image/png'), w: c.width * k, h: c.height * k }; renderStage(); }
     }).catch(() => {});
   }
   return null;
@@ -101,7 +102,7 @@ const SCHEMA = {
   ],
   text: [['ed_g_content', [['text', 'ed_text', 'text'], ['font', 'ed_font', 'font'], ['color', 'ed_color', 'color']]]],
   dial: [
-    ['ed_g_content', [['signal', 'ed_signal', 'signal'], N('w', 'ed_diameter', 100, 'H'), ['bg_color', 'ed_disc_color', 'color'],
+    ['ed_g_content', [['signal', 'ed_signal', 'signal'], N('w', 'ed_diameter', 100, 'H'), ['draw_scale', 'ed_draw_scale', 'bool'], ['bg_color', 'ed_disc_color', 'color'],
       ['bg_image', 'ed_bg_image', 'image', []], N('bezel_w', 'ed_bezel_w', 0, 60), ['bezel_color', 'ed_bezel_color', 'color']]],
     ['ed_g_scale', [N('angle', 'ed_sweep_deg', 10, 360), N('rotation', 'ed_start_angle', -360, 360), N('ticks', 'ed_ticks', 2, 101), N('major_every', 'ed_major', 1, 50),
       N('major_len', 'ed_major_len', 0, 100), N('minor_len', 'ed_minor_len', 0, 100), N('major_w', 'ed_major_w', 1, 20), N('minor_w', 'ed_minor_w', 1, 20),
@@ -110,7 +111,7 @@ const SCHEMA = {
       ['label_color', 'ed_label_color', 'color'], N('label_gap', 'ed_label_gap', -100, 100)]],
     ['ed_g_zones', [N('zone_w', 'ed_zone_w', 1, 150), N('zone_offset', 'ed_zone_offset', -100, 100), N('zone_opa', 'ed_zone_opa', 0, 255)]],
     ['ed_g_needle', [['needle_image', 'ed_needle_image', 'image', NEEDLES], N('pivot_x', 'ed_pivot_x', -500, 500), N('pivot_y', 'ed_pivot_y', -500, 500),
-      N('needle_scale', 'ed_needle_scale', 32, 1024), ['needle_color', 'ed_needle_color', 'color'], N('needle_width', 'ed_needle_width', 1, 30), N('needle_margin', 'ed_needle_margin', 0, 200),
+      N('needle_scale', 'ed_needle_scale', 32, 1024), ['needle_color', 'ed_needle_color', 'color'], N('needle_width', 'ed_needle_width', 1, 30), N('needle_margin', 'ed_needle_margin', 0, 200), N('needle_start', 'ed_needle_start', 0, 1000),
       ['show_hub', 'ed_show_hub', 'bool'], N('hub_d', 'ed_hub_d', 2, 100)]],
     ['ed_g_center', [['center_value', 'ed_center_value', 'bool'], ['cv_font', 'ed_cv_font', 'font'], ['cv_color', 'ed_cv_color', 'color'], N('cv_dx', 'ed_cv_dx', -300, 300), N('cv_dy', 'ed_cv_dy', -300, 300),
       N('decimals', 'ed_decimals', -1, 3), N('div', 'ed_div', null, null, 'any'), N('round', 'ed_round', 0, null, 'any'), ['zone_color', 'ed_zone_color', 'bool'],
@@ -318,40 +319,42 @@ function buildDial(w) {
   const sweep = g('angle'), rot = g('rotation');
   const pt = (rad, ang) => [c + rad * Math.cos(ang * Math.PI / 180), c + rad * Math.sin(ang * Math.PI / 180)];
   const root = svg('svg', { width: D, height: D, viewBox: `0 0 ${D} ${D}`, style: 'position:absolute;overflow:visible' });
-  root.appendChild(svg('circle', { cx: c, cy: c, r: Math.max(1, c - bz / 2), fill: g('bg_color'), stroke: g('bezel_color'), 'stroke-width': bz }));
-  const bgImg = previewImage(g('bg_image'));
-  if (bgImg) {                                        // the picture fills the disc, under the bezel
-    const cp = svg('clipPath', { id: 'bgclip' });
-    cp.appendChild(svg('circle', { cx: c, cy: c, r: c }));
-    root.appendChild(cp);
-    root.appendChild(svg('image', { href: bgImg.url, x: 0, y: 0, width: D, height: D, preserveAspectRatio: 'none', 'clip-path': 'url(#bgclip)' }));
-    root.appendChild(svg('circle', { cx: c, cy: c, r: Math.max(1, c - bz / 2), fill: 'none', stroke: g('bezel_color'), 'stroke-width': bz }));
-  }
+  if (g('draw_scale')) {   // false: the disc, ticks, labels and zones are in the screen's background picture
+    root.appendChild(svg('circle', { cx: c, cy: c, r: Math.max(1, c - bz / 2), fill: g('bg_color'), stroke: g('bezel_color'), 'stroke-width': bz }));
+    const bgImg = previewImage(g('bg_image'));
+    if (bgImg) {                                        // the picture fills the disc, under the bezel
+      const cp = svg('clipPath', { id: 'bgclip' });
+      cp.appendChild(svg('circle', { cx: c, cy: c, r: c }));
+      root.appendChild(cp);
+      root.appendChild(svg('image', { href: bgImg.url, x: 0, y: 0, width: D, height: D, preserveAspectRatio: 'none', 'clip-path': 'url(#bgclip)' }));
+      root.appendChild(svg('circle', { cx: c, cy: c, r: Math.max(1, c - bz / 2), fill: 'none', stroke: g('bezel_color'), 'stroke-width': bz }));
+    }
 
-  for (const z of (sd && sd.zones) || []) {          // coloured bands behind the labels
-    const a0 = rot + sweep * frac(sd, z.from), a1 = rot + sweep * frac(sd, z.to);
-    const rr = r + g('zone_offset') - g('zone_w') / 2;
-    if (rr <= 0) continue;
-    const [x0, y0] = pt(rr, a0), [x1, y1] = pt(rr, a1);
-    root.appendChild(svg('path', { d: `M ${x0} ${y0} A ${rr} ${rr} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`,
-      fill: 'none', stroke: z.color, 'stroke-width': g('zone_w'), 'stroke-opacity': g('zone_opa') / 255 }));
-  }
-  const ticks = g('ticks'), every = g('major_every'), div = g('label_div') || 1;
-  const lfs = fontPx(g('label_font'));
-  for (let i = 0; i < ticks; i++) {
-    const ang = rot + sweep * i / (ticks - 1), major = i % every === 0;
-    const len = major ? g('major_len') : g('minor_len');
-    const [x0, y0] = pt(r, ang), [x1, y1] = pt(r - len, ang);
-    root.appendChild(svg('line', { x1: x0, y1: y0, x2: x1, y2: y1, stroke: major ? g('tick_color') : g('minor_color'),
-      'stroke-width': major ? g('major_w') : g('minor_w') }));
-    if (major && sd && g('show_labels')) {
-      const raw = sd.min + (sd.max - sd.min) * i / (ticks - 1), pc = pconv(sd, raw);
-      const v = pc ? pc.v : raw / div;
-      const [tx, ty] = pt(r - g('major_len') - 15 - g('label_gap') - lfs * 0.3, ang);
-      const tt = svg('text', { x: tx, y: ty, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: g('label_color'),
-        style: fontCss(g('label_font')).replace(/\/\d+px/, '') });
-      tt.textContent = Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1);
-      root.appendChild(tt);
+    for (const z of (sd && sd.zones) || []) {          // coloured bands behind the labels
+      const a0 = rot + sweep * frac(sd, z.from), a1 = rot + sweep * frac(sd, z.to);
+      const rr = r + g('zone_offset') - g('zone_w') / 2;
+      if (rr <= 0) continue;
+      const [x0, y0] = pt(rr, a0), [x1, y1] = pt(rr, a1);
+      root.appendChild(svg('path', { d: `M ${x0} ${y0} A ${rr} ${rr} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`,
+        fill: 'none', stroke: z.color, 'stroke-width': g('zone_w'), 'stroke-opacity': g('zone_opa') / 255 }));
+    }
+    const ticks = g('ticks'), every = g('major_every'), div = g('label_div') || 1;
+    const lfs = fontPx(g('label_font'));
+    for (let i = 0; i < ticks; i++) {
+      const ang = rot + sweep * i / (ticks - 1), major = i % every === 0;
+      const len = major ? g('major_len') : g('minor_len');
+      const [x0, y0] = pt(r, ang), [x1, y1] = pt(r - len, ang);
+      root.appendChild(svg('line', { x1: x0, y1: y0, x2: x1, y2: y1, stroke: major ? g('tick_color') : g('minor_color'),
+        'stroke-width': major ? g('major_w') : g('minor_w') }));
+      if (major && sd && g('show_labels')) {
+        const raw = sd.min + (sd.max - sd.min) * i / (ticks - 1), pc = pconv(sd, raw);
+        const v = pc ? pc.v : raw / div;
+        const [tx, ty] = pt(r - g('major_len') - 15 - g('label_gap') - lfs * 0.3, ang);
+        const tt = svg('text', { x: tx, y: ty, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: g('label_color'),
+          style: fontCss(g('label_font')).replace(/\/\d+px/, '') });
+        tt.textContent = Math.abs(v - Math.round(v)) < 0.05 ? Math.round(v) : v.toFixed(1);
+        root.appendChild(tt);
+      }
     }
   }
   const holder = el('div', `width:${D}px;height:${D}px;position:relative`);
@@ -376,7 +379,8 @@ function buildDial(w) {
     top.appendChild(svg('image', { href: nImg.url, x: c - px * k, y: c - py * k, width: nImg.w * k, height: nImg.h * k,
       transform: `rotate(${nang} ${c} ${c})` }));
   } else {
-    top.appendChild(svg('line', { x1: c, y1: c, x2: nx, y2: ny, stroke: g('needle_color'), 'stroke-width': g('needle_width'), 'stroke-linecap': 'round' }));
+    const [sx, sy] = pt(Math.min(g('needle_start'), D / 2 - g('needle_margin')), nang);   // needle_start: a pointer on the scale
+    top.appendChild(svg('line', { x1: sx, y1: sy, x2: nx, y2: ny, stroke: g('needle_color'), 'stroke-width': g('needle_width'), 'stroke-linecap': 'round' }));
   }
   if (g('show_hub')) top.appendChild(svg('circle', { cx: c, cy: c, r: g('hub_d') / 2, fill: g('needle_color'), stroke: '#300000', 'stroke-width': 3 }));
   holder.appendChild(top);
@@ -451,6 +455,8 @@ function fitStage() {
 function renderStage() {
   stage.innerHTML = '';
   stage.style.background = screen().bg_color || '#000000';
+  const bgPic = previewImage(screen().bg_image);   // drawn as it is at the top-left corner, as on the dash
+  if (bgPic) stage.style.background += ` url(${bgPic.url}) 0 0 / ${bgPic.w}px ${bgPic.h}px no-repeat`;
   widgets().forEach((w, i) => {
     const wrap = el('div', `position:absolute;left:${w.x || 0}px;top:${w.y || 0}px;cursor:move`);
     wrap.dataset.i = i;
@@ -662,6 +668,8 @@ function panelList() {
 
 function panelScreen() {
   return field(t('ed_bg_color'), `<input type="color" class="form-control form-control-color" data-k="s:bg_color" value="${esc(screen().bg_color || '#000000')}">`) +
+    inputFor(['bg_image', 'ed_screen_bg_image', 'image', []], screen(), 's') +
+    `<div class="form-text mb-3">${t('ed_screen_bg_hint', { w: SCREEN_W, h: SCREEN_H })}</div>` +
     `<div class="d-flex gap-2"><button class="btn btn-sm btn-outline-light" data-act="screenDup"><i class="fas fa-clone me-1"></i>${t('ed_screen_dup')}</button></div>` +
     `<div class="form-text mt-2">${t('ed_screens_hint')}</div>`;
 }
@@ -730,7 +738,8 @@ function setField(key, el) {
     else if (v === undefined || v === '' || v === def) delete w[k];
     else w[k] = v;
   } else if (parts[0] === 's') {
-    screen()[parts[1]] = v;
+    if (v === undefined || v === '') delete screen()[parts[1]];   // no picture
+    else screen()[parts[1]] = v;
   } else if (parts[0] === 'g') {
     const s = doc.signals[Number(parts[1])];
     const old = s.name;

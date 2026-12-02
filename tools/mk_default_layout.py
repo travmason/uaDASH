@@ -159,11 +159,13 @@ def screens():
 # After the cluster first built for this panel in the p4_production_test project: amber on black, two big dials with
 # a 240-degree sweep (speed 0-160, rpm 0-8 with the red line from 7000), the middle column between them, and its
 # "track" and "data" screens. Kept cheap to draw, as the 800x480 screens are:
-#  - no background picture (the original's 2.3 MB artwork): under a moving needle it is redrawn with every frame -
-#    the 800x480 tuning screen ran at 14 fps with two pictures. The scales are drawn by the dial itself;
+#  - the cluster screen sits on the original's artwork (media_p4/p4_cluster.bin, made by tools/mk_p4_background.py):
+#    dial faces, ticks, numbers, the red line, the frames and captions are in the picture, so its dials are
+#    "draw_scale": false and draw only their needles and numbers. A screen picture is drawn unscaled and unmasked,
+#    so redrawing it under a moving needle is a plain copy - unlike a dial's own disc picture, which is masked to
+#    the circle on every redraw (the 800x480 tuning screen ran at 14 fps with two of those);
 #  - line needles, not pictures: a rotated picture costs a transform per pixel (the original swept an arc instead);
-#  - the number of a dial sits in the bottom gap of its scale, where the needle never passes, so the needle does
-#    not redraw it; no text or value over a dial (the firmware refuses that, see layout_check);
+#  - no text or value over a dial (the firmware refuses that, see layout_check);
 #  - fast numbers rounded (rpm to 50, as the original's RPM_STEP); 9 / 7 / 13 live widgets, under the 14 limit.
 W_AMBER = "#ffa320"     # the original's COL_AMBER: scales, captions
 W_VALUE = "#f5c542"     # COL_VALUE: the smaller numbers
@@ -188,7 +190,7 @@ def dial_w(x, signal, caption, **extra):
     d = dict(type="dial", x=x, y=74, w=604, signal=signal, bg_color="#000000", angle=240, rotation=150,
              ticks=17, major_every=2, label_font="russo_40", label_color=W_AMBER, tick_color=W_AMBER,
              minor_color=W_RULE, major_len=20, minor_len=10, major_w=5, minor_w=3, label_gap=4,
-             bezel_w=3, bezel_color=W_RULE, needle_color=W_BIG, needle_w=6, needle_margin=24, needle_image="",
+             bezel_w=3, bezel_color=W_RULE, needle_color=W_BIG, needle_width=6, needle_margin=24, needle_image="",
              show_hub=True, hub_d=26, zone_w=12, zone_offset=0, zone_opa=255,
              center_value=True, cv_font="russo_64", cv_color=W_BIG, cv_dy=95,
              center_text=caption, ct_font="russo_28", ct_color=W_AMBER, ct_dy=160)
@@ -223,18 +225,26 @@ def text_w(x, y, text, font="20", color=W_AMBER):
 def screens_wide():
     s = []
 
-    # 1. Cluster: speed and rpm dials where the original had them, the middle column between them (oil temperature
-    # and oil pressure bars on its edges, boost / mixture / battery in the middle), fuel and coolant tracks under the
-    # dials. 9 live widgets.
-    w = [dial_w(70, "speed", "km/h"),
-         dial_w(926, "rpm", "r/min", label_div=1000, round=50),
-         vbar_w(684, "oil_temp"), vbar_w(882, "oil_press"),
-         text_w(680, 486, "OIL T", "14"), text_w(878, 486, "OIL P", "14"),
-         segs_w(222, "fuel_level"), text_w(196, 686, "E"), text_w(532, 686, "F"), text_w(100, 688, "FUEL", "14"),
-         segs_w(1078, "coolant"), text_w(1052, 686, "C"), text_w(1388, 686, "H"), text_w(1440, 688, "TEMP", "14")]
-    for i, (sig, ex) in enumerate([("boost", {}), ("afr", {}), ("vbat", {})]):
-        w.append(tile_w(728, 180 + 112 * i, 144, 100, sig, title_font="14", unit_font="14", **ex))
-    s.append(dict(bg_color="#000000", widgets=w))
+    # 1. Cluster, on the original's artwork: the dials draw only their needles and numbers (the faces are in the
+    # picture, geometry measured from it: centres 372 / 1228, 376, radius 302). The readouts sit in the three cells of
+    # the middle column, label on top as in the original; the oil temperature / pressure bars beside the column under
+    # their icons; fuel and coolant lamps on the tracks under FUEL and TEMP. 9 live widgets.
+    # The needle is a short pointer riding the scale (radius 190..288), as the original's sweep arc rode the outer ring:
+    # it leaves the number in the middle alone and only a small box is redrawn as it moves.
+    face = dict(draw_scale=False, needle_start=190, needle_margin=14, needle_width=8, show_hub=False,
+                cv_font="48", cv_dy=-30, center_text="")
+    w = [dial_w(70, "speed", "", **face),
+         dial_w(926, "rpm", "", round=50, **face),
+         dict(vbar_w(678, "oil_temp"), h=248), dict(vbar_w(886, "oil_press"), h=248),
+         text_w(897, 172, "bar", "14"),   # oil pressure is in bar: the artwork's "psi" is cleared
+         dict(segs_w(275, "fuel_level"), y=526, w=190, h=22),
+         dict(segs_w(1131, "coolant"), y=526, w=190, h=22)]
+    for sig, title, y, h in [("boost", "BOOST", 192, 94), ("afr", "AFR", 300, 100), ("vbat", "BATTERY", 416, 96)]:
+        tw = len(title) * 14 * 0.62   # the caption centred over the number, as the original's TRIP / TOTAL / TURBO
+        w.append(tile_w(720, y, 158, h, sig, text=title, bg_color="#000000", border_w=0, radius=0, pad=6,
+                        title_font="14", unit_font="14", unit_color=W_AMBER,
+                        title_dx=int((158 - tw) / 2) - 6, title_dy=-(h - 26), value_dy=(h - 48) // 2))
+    s.append(dict(bg_color="#000000", bg_image="p4_cluster.bin", widgets=w))
 
     # 2. Track (the original's Ford GT style): an rpm band across the top with its number in a box at the end, the
     # speed big underneath, boost and oil pressure beside it, coolant and fuel in the bottom corners. The top corners
@@ -267,7 +277,15 @@ def screens_wide():
     return s
 
 
+LAYOUT_C = os.path.join(ROOT, "common", "config", "layout.c")
+
+
 def check(doc, scr_w=800, scr_h=480):
+    # every key must be one the firmware reads (layout.c), or it is silently ignored there
+    known = set(re.findall(r'"([a-z_0-9]+)"', open(LAYOUT_C, encoding="utf-8").read())) | {"version", "signals", "screens", "widgets", "zones"}
+    keys = {k for g in doc["signals"] for k in g} | {k for sc in doc["screens"] for k in sc} | \
+        {k for sc in doc["screens"] for x in sc["widgets"] for k in x}
+    assert keys <= known, sorted(keys - known)
     assert len(doc["signals"]) <= 16
     names = {g["name"] for g in doc["signals"]}
     for n, sc in enumerate(doc["screens"], 1):
@@ -275,6 +293,8 @@ def check(doc, scr_w=800, scr_h=480):
         dials = [x for x in sc["widgets"] if x["type"] == "dial"]
         assert len(live) <= 14, (n, len(live))
         assert len(dials) <= 2, n
+        if sc.get("bg_image"):
+            assert any(os.path.exists(os.path.join(ROOT, d, sc["bg_image"])) for d in ("media", "media_p4")), sc["bg_image"]
         for x in sc["widgets"]:
             # text / caption fields are char[24] in the firmware (layout.h)
             assert len(x.get("text", "")) <= 23 and len(x.get("center_text", "")) <= 23, (n, x)
@@ -311,8 +331,8 @@ def main():
 //
 // LND_LAYOUT_DEFAULT_JSON_WIDE is the one for the 1600x720 panel of the ESP32-P4 board (layout.c picks it there),
 // after the cluster of the p4_production_test project:
-//   1. Cluster  speed and rpm dials, oil temperature / pressure bars and three readouts between them, fuel and
-//               coolant tracks under the dials
+//   1. Cluster  on the original's artwork (media_p4/p4_cluster.bin): needles and numbers of the speed and rpm
+//               dials, oil temperature / pressure bars, three readouts in the middle column, fuel and coolant lamps
 //   2. Track    an rpm band across the top, the speed in big digits, four readouts
 //   3. Data     speed and rpm bars, the signals as numbers in a grid
 """

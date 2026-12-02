@@ -22,7 +22,8 @@
 //         { "type": "bar", "x": 0, "y": 0, "w": 800, "h": 80, "signal": "rpm", "mark_step": 1000, "mark_div": 1000 },
 //         { "type": "segments", "x": 0, "y": 4, "w": 800, "h": 22, "signal": "rpm", "count": 14 },
 //         { "type": "value", "x": 420, "y": 300, "w": 150, "signal": "speed", "font": "48" },
-//         { "type": "text",  "x": 10, "y": 10, "text": "nDash", "font": "20" } ] }
+//         { "type": "text",  "x": 10, "y": 10, "text": "nDash", "font": "20" } ],
+//       "bg_image": "cluster.bin" (optional: a picture of the media partition under the screen) }
 //   ]
 // }
 //
@@ -120,6 +121,8 @@ typedef struct {
 } lnd_tile_t;
 
 typedef struct {
+  bool draw_scale;                   // false: the disc, bezel, ticks, labels and zone bands are in the screen's
+                                     // background picture; the dial draws only its needle and the numbers
   uint16_t angle;
   int16_t rotation;
   uint8_t ticks, major_every;
@@ -131,6 +134,8 @@ typedef struct {
   uint8_t major_len, minor_len, major_w, minor_w;
   uint8_t bezel_w;
   uint8_t needle_w, needle_margin;   // the needle stops this far from the dial's edge
+  uint16_t needle_start;             // a line needle starts this far from the centre, px (0 - at the centre): a short
+                                     // pointer riding the scale, clear of the numbers, and a smaller area to redraw
   char needle_image[LND_MEDIA_NAME_LEN];  // "classic" | "neon" | "stripe" (built in) or a .bin file of the media partition; empty - a line
   char bg_image[LND_MEDIA_NAME_LEN];      // a .bin file of the media partition drawn in the disc; empty - none
   int16_t pivot_x, pivot_y;          // the image's pivot, px from its top-left corner (it points right)
@@ -193,6 +198,10 @@ typedef struct {
 
 typedef struct {
   uint32_t bg_color;
+  // A picture of the media partition (.bin) drawn at the top-left corner under everything; empty - none.
+  // Drawn as it is (not scaled): make it the size of the screen. Being static and unmasked it is cheap to
+  // redraw, so it can carry the scales of the dials ("draw_scale": false) instead of the dials drawing them.
+  char bg_image[LND_MEDIA_NAME_LEN];
   uint8_t widget_count;
   lnd_widget_t widgets[LND_LAYOUT_MAX_WIDGETS];
 } lnd_screen_t;
