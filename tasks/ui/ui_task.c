@@ -38,34 +38,29 @@ static lv_display_t *lvgl_start(void)
   };
   ESP_ERROR_CHECK(lvgl_port_init(&port_cfg));
 
+  // Tear-free mode on every board: LVGL draws straight into the panel's two PSRAM frame
+  // buffers ("direct mode") and esp_lvgl_port swaps them at VSYNC. Needs the panel to be
+  // created with LND_LCD_NUM_FBS == 2 (board.c, board_p4.c).
 #if LND_LCD_DSI
-  // MIPI-DSI (ESP32-P4): one RGB888 frame buffer in PSRAM (board_p4.c). LVGL draws into a strip of
-  // LND_LCD_DSI_DRAW_LINES lines in internal RAM and the 2D-DMA copies each strip into the frame buffer.
-  // A full-screen buffer pair as on the S3 would add 2 x 3.3 MB of PSRAM traffic to the 207 MB/s the
-  // DSI bridge already reads; strips into one buffer is what ran on the board in p4_production_test.
+  // MIPI-DSI (ESP32-P4): RGB888, the only format rev 1.x silicon can send over HDMI.
   const lvgl_port_display_cfg_t disp_cfg = {
       .panel_handle = lnd_board_lcd_panel(),
-      .buffer_size = LND_LCD_WIDTH * LND_LCD_DSI_DRAW_LINES,
-      .double_buffer = false,
+      .buffer_size = LND_LCD_WIDTH * LND_LCD_HEIGHT,
+      .double_buffer = true,
       .hres = LND_LCD_WIDTH,
       .vres = LND_LCD_HEIGHT,
       .color_format = LV_COLOR_FORMAT_RGB888,
       .flags = {
-          // esp_lvgl_port takes DMA-capable draw buffers only for RGB565.
-          .buff_dma = false,
-          .buff_spiram = false,
+          .direct_mode = true,
       },
   };
   const lvgl_port_display_dsi_cfg_t dsi_cfg = {
       .flags = {
-          .avoid_tearing = false,
+          .avoid_tearing = true,
       },
   };
   lv_display_t *disp = lvgl_port_add_disp_dsi(&disp_cfg, &dsi_cfg);
 #else
-  // Tear-free mode: LVGL draws straight into the panel's two PSRAM frame buffers
-  // ("direct mode") and esp_lvgl_port swaps them at VSYNC. Needs the panel to be
-  // created with LND_LCD_NUM_FBS == 2 (board.c).
   const lvgl_port_display_cfg_t disp_cfg = {
       .panel_handle = lnd_board_lcd_panel(),
       .buffer_size = LND_LCD_WIDTH * LND_LCD_HEIGHT,
@@ -109,9 +104,9 @@ static void ui_task(void *arg)
   lnd_overlay_init();
   lvgl_port_unlock();
 
-  ESP_LOGI(TAG, "UI task started (LVGL %d.%d.%d, %dx%d, %s, %d frame buffers)", LVGL_VERSION_MAJOR,
+  ESP_LOGI(TAG, "UI task started (LVGL %d.%d.%d, %dx%d, %s, direct mode, %d frame buffers)", LVGL_VERSION_MAJOR,
            LVGL_VERSION_MINOR, LVGL_VERSION_PATCH, (int)LND_LCD_WIDTH, (int)LND_LCD_HEIGHT,
-           LND_LCD_DSI ? "MIPI-DSI, strips" : "direct mode", (int)LND_LCD_NUM_FBS);
+           LND_LCD_DSI ? "MIPI-DSI" : "RGB", (int)LND_LCD_NUM_FBS);
 
   TickType_t last = xTaskGetTickCount();
   int64_t last_overlay_ms = 0;

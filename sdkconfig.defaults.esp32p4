@@ -8,7 +8,7 @@
 CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
 CONFIG_ESP32P4_REV_MIN_100=y
 
-# 32 MB in-package PSRAM: the 1600x720 RGB888 frame buffer (3.3 MB) lives there.
+# 32 MB in-package PSRAM: the two 1600x720 RGB888 frame buffers (3.3 MB each) live there.
 CONFIG_SPIRAM_MODE_HEX=y
 CONFIG_SPIRAM_SPEED_200M=y
 

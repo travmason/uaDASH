@@ -70,7 +70,8 @@ board in the p4_production_test project; **this firmware itself has not been tri
 
 - **Chip revision:** the build is for ESP32-P4 **rev 1.x** silicon (`sdkconfig.defaults.esp32p4`). It does not run on
   rev 3.x chips and the other way round.
-- **Display:** RGB888 frame buffer (rev 1.x cannot send RGB565 over HDMI), LVGL drawing in 30-line strips. HDMI timing
+- **Display:** two full RGB888 frame buffers swapped at VSYNC, as on the S3 boards (rev 1.x cannot send RGB565 over
+  HDMI). HDMI timing
   1600×720 at 60 Hz; if the panel does not lock onto it, set `LND_HDMI_TIMING` in `board.h` to the vendor timing (55.8 Hz).
 - **In this build:** display, CAN (EXT1 pins 9/10: GPIO15 TX, GPIO16 RX), the BOOT button (GPIO35), microSD logging (4-bit SDMMC).
 - **Not yet:** the ESP32-P4 has **no Wi-Fi**, so there is no web interface, no `/ota` page and no access point on this

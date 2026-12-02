@@ -323,11 +323,6 @@
 #define LND_DSI_PHY_LDO_CHAN   3     // LDO_VO3 powers VDD_MIPI_DPHY
 #define LND_DSI_PHY_LDO_MV     2500
 
-// LVGL draws the screen in strips of this many lines (an RGB888 buffer in internal RAM:
-// 1600 x 30 x 3 = 144 KB, 24 strips a frame), copied into the frame buffer by the 2D-DMA. The
-// p4_production_test project ran 40 lines (192 KB); this firmware has more tasks in internal RAM.
-#define LND_LCD_DSI_DRAW_LINES 30
-
 // I2C bus of the LT8912B (and the audio codec)
 #define LND_I2C_PORT        1
 #define LND_I2C_PIN_SDA     GPIO_NUM_7
@@ -372,16 +367,13 @@
 #define LND_BTN_BOOT_SHARED_WITH_LCD 0
 #endif
 
-#if LND_LCD_DSI
-// One RGB888 frame buffer in PSRAM (1600x720: 3.3 MB); LVGL draws in strips (LND_LCD_DSI_DRAW_LINES).
-#define LND_LCD_NUM_FBS 1
-#else
 // Two full-screen frame buffers in PSRAM: esp_lvgl_port renders into one in
 // "direct mode" while the other is on screen and swaps them at VSYNC, which is
 // what makes the picture tear-free. The same buffers are LVGL's draw buffers, so
-// no internal RAM is spent on them.
+// no internal RAM is spent on them. Every board: the RGB panels of the S3 boards
+// (800x480 RGB565, 750 KB each) and the DPI panel of the P4 board (1600x720
+// RGB888, 3.3 MB each).
 #define LND_LCD_NUM_FBS 2
-#endif
 
 // Number of scanlines held in the RGB peripheral's internal-SRAM bounce buffer
 // (refilled from the PSRAM frame buffer). It keeps the picture stable when PSRAM

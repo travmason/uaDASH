@@ -2,9 +2,9 @@
 // MIPI-DSI bridge, the microSD card on the SDMMC host, the BOOT button. Common parts (button,
 // backlight percent) are in board_common.c; the ESP32-S3 boards are in board.c.
 //
-// The display path follows the configuration validated on the board in the p4_production_test
-// project: a single RGB888 DPI frame buffer in PSRAM, LVGL drawing into a strip buffer in internal
-// RAM and DMA2D copying the strips into the frame buffer.
+// The display timing, DSI link and cache settings are the ones that ran on the board in the
+// p4_production_test project. The buffering is uaDASH's own, as on the S3 boards: two RGB888 frame
+// buffers in PSRAM that LVGL draws into directly and that are swapped at VSYNC (ui_task.c).
 
 #include "board.h"
 
@@ -176,8 +176,6 @@ static esp_err_t hdmi_init(void)
       .vendor_config = &vendor_cfg,
   };
   ESP_RETURN_ON_ERROR(esp_lcd_new_panel_lt8912b(&io, &panel_cfg, &s_panel), TAG, "LT8912B panel");
-  // LVGL's strips are copied into the frame buffer by the 2D-DMA instead of the CPU.
-  ESP_RETURN_ON_ERROR(esp_lcd_dpi_panel_enable_dma2d(s_panel), TAG, "DMA2D");
   ESP_RETURN_ON_ERROR(esp_lcd_panel_reset(s_panel), TAG, "panel reset");
   ESP_RETURN_ON_ERROR(esp_lcd_panel_init(s_panel), TAG, "panel init");
   ESP_LOGI(TAG, "HDMI %s, DSI %d lanes at %d Mbit/s", HDMI_NAME, LND_DSI_LANES, LND_DSI_LANE_MBPS);
