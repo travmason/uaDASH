@@ -75,7 +75,7 @@ function renderStatus() {
   const rows = [
     [t('st_firmware'), s.fw_version], [t('st_board'), s.board], [t('st_uptime'), uptime(s.uptime_s)],
     [t('st_reset'), t('rr_' + s.reset_reason) === 'rr_' + s.reset_reason ? s.reset_reason : t('rr_' + s.reset_reason)],
-    [t('st_clients'), s.ap_clients],
+    s.net === 'ethernet' ? [t('st_address'), s.addr || '-'] : [t('st_clients'), s.ap_clients],
     [t('st_ram'), kb(s.heap.int_free) + ' ' + t('st_free') + ' (' + t('st_min') + ' ' + kb(s.heap.int_min) + ')'],
     [t('st_psram'), kb(s.heap.psram_free) + ' ' + t('st_free')],
   ];

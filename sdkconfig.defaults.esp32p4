@@ -21,3 +21,7 @@ CONFIG_CACHE_L2_CACHE_LINE_128B=y
 # The frame buffer is RGB888, so LVGL draws in 24-bit colour (16 would give an RGB565 buffer, which
 # rev 1.x silicon cannot send: solid blue panel).
 CONFIG_LV_COLOR_DEPTH_24=y
+
+# Ethernet (the web interface, tasks/webcfg/net_eth.c): without a DHCP server - a laptop on a direct
+# cable - take a link-local 169.254.x.x address after two DHCP probes, as the laptop does.
+CONFIG_LWIP_AUTOIP=y

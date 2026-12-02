@@ -1,0 +1,8 @@
+## IDF Component Manager Manifest File
+dependencies:
+  # The Ethernet PHY of the ESP32-P4 board (net_eth.c). ESP-IDF v6 keeps PHY drivers other than the
+  # generic one in the component registry.
+  espressif/ip101:
+    version: "^1.1.0"
+    rules:
+      - if: "target == esp32p4"

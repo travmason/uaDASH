@@ -1,4 +1,5 @@
 #include "webcfg_task.h"
+#include "webcfg_net.h"
 #include <dirent.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -29,7 +30,6 @@
 #include "esp_spiffs.h"
 #include "esp_system.h"
 #include "esp_timer.h"
-#include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -267,12 +267,14 @@ static esp_err_t status_handler(httpd_req_t *req)
 {
   lnd_ap_info_t ap;
   lnd_webcfg_get_ap_info(&ap);
-  char json[512];
+  char json[640];
   int n = snprintf(json, sizeof(json),
                    "{\"fw_version\":\"%s\",\"board\":\"%s\",\"uptime_s\":%lld,\"reset_reason\":%d,\"ap_clients\":%u,"
+                   "\"screen\":{\"w\":%u,\"h\":%u},\"net\":\"%s\",\"addr\":\"%s\","
                    "\"heap\":{\"int_free\":%u,\"int_min\":%u,\"int_block\":%u,\"psram_free\":%u,\"psram_min\":%u}",
                    esp_app_get_description()->version, NDASH_BOARD_NAME, (long long)(esp_timer_get_time() / 1000000),
-                   (int)esp_reset_reason(), (unsigned)ap.clients, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                   (int)esp_reset_reason(), (unsigned)ap.clients, (unsigned)LND_LCD_WIDTH, (unsigned)LND_LCD_HEIGHT,
+                   ap.wired ? "ethernet" : "wifi", ap.addr, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                    (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
                    (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
                    (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
@@ -1755,14 +1757,7 @@ static esp_err_t display_post_handler(httpd_req_t *req)
   return send_json(req, JSON_OK);
 }
 
-// The default name: the prefix and the end of the MAC - every dash has its own.
-static void default_ap_ssid(char *out, size_t n)
-{
-  uint8_t mac[6];
-  esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
-  snprintf(out, n, LND_WIFI_AP_SSID_PREFIX "%02X%02X", mac[4], mac[5]);
-}
-
+#if LND_WEBCFG_WIFI
 // The network password is not given out: reading is open and the password is what
 // protects the network.
 static esp_err_t wifi_get_handler(httpd_req_t *req)
@@ -1770,7 +1765,7 @@ static esp_err_t wifi_get_handler(httpd_req_t *req)
   lnd_wifi_settings_t w;
   lnd_settings_get_wifi(&w);
   char def[LND_WIFI_AP_SSID_MAX_LEN + 1];
-  default_ap_ssid(def, sizeof(def));
+  lnd_net_default_ssid(def, sizeof(def));
   cJSON *root = cJSON_CreateObject();
   cJSON_AddStringToObject(root, "ssid", w.ssid[0] ? w.ssid : def);
   cJSON_AddStringToObject(root, "default_ssid", def);
@@ -1826,6 +1821,7 @@ static esp_err_t wifi_post_handler(httpd_req_t *req)
   ESP_LOGI(TAG, "Wi-Fi settings saved, they apply after a restart");
   return send_json(req, "{\"status\":\"success\",\"restart\":true}");
 }
+#endif  // LND_WEBCFG_WIFI
 
 // ---------------------------------------------------------------------------
 // HTTP server
@@ -1886,8 +1882,10 @@ static void start_http_server(void)
       {.uri = "/log/*", .method = HTTP_GET, .handler = log_download_handler},
       {.uri = "/api/display", .method = HTTP_GET, .handler = display_get_handler},
       {.uri = "/api/display", .method = HTTP_POST, .handler = display_post_handler},
+#if LND_WEBCFG_WIFI
       {.uri = "/api/wifi", .method = HTTP_GET, .handler = wifi_get_handler},
       {.uri = "/api/wifi", .method = HTTP_POST, .handler = wifi_post_handler},
+#endif
       {.uri = "/api/can", .method = HTTP_GET, .handler = can_get_handler},
       {.uri = "/api/can", .method = HTTP_POST, .handler = can_post_handler},
       {.uri = "/api/can/map", .method = HTTP_GET, .handler = can_map_get_handler},
@@ -1903,7 +1901,7 @@ static void start_http_server(void)
 }
 
 // ---------------------------------------------------------------------------
-// The access point and its state for the screen
+// The state of the network for the screen (set by net_wifi_ap.c / net_eth.c)
 // ---------------------------------------------------------------------------
 static lnd_ap_info_t s_ap_info;
 static portMUX_TYPE s_ap_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -1915,84 +1913,34 @@ void lnd_webcfg_get_ap_info(lnd_ap_info_t *out)
   portEXIT_CRITICAL(&s_ap_lock);
 }
 
-static void ap_set_state(lnd_ap_state_t state, const char *ssid, const char *password)
+void lnd_webcfg_info_set(const lnd_ap_info_t *info)
 {
   portENTER_CRITICAL(&s_ap_lock);
-  s_ap_info.state = state;
-  if (ssid != NULL)
-  {
-    strlcpy(s_ap_info.ssid, ssid, sizeof(s_ap_info.ssid));
-    strlcpy(s_ap_info.password, password ? password : "", sizeof(s_ap_info.password));
-  }
+  const uint8_t clients = s_ap_info.clients;
+  s_ap_info = *info;
+  s_ap_info.clients = clients;
   portEXIT_CRITICAL(&s_ap_lock);
 }
 
-// Who connected and who left - for the client count on the icon.
-static void ap_event_handler(void *arg, esp_event_base_t base, int32_t id, void *data)
+void lnd_webcfg_info_clients(int delta)
 {
   portENTER_CRITICAL(&s_ap_lock);
-  if (id == WIFI_EVENT_AP_STACONNECTED)
+  if (delta > 0 || s_ap_info.clients > 0)
   {
-    s_ap_info.clients++;
-  }
-  else if (id == WIFI_EVENT_AP_STADISCONNECTED && s_ap_info.clients > 0)
-  {
-    s_ap_info.clients--;
+    s_ap_info.clients += delta;
   }
   portEXIT_CRITICAL(&s_ap_lock);
-}
-
-static void start_access_point(void)
-{
-  lnd_wifi_settings_t w;
-  lnd_settings_get_wifi(&w);
-
-  ESP_ERROR_CHECK(esp_netif_init());
-  ESP_ERROR_CHECK(esp_event_loop_create_default());
-  esp_netif_create_default_wifi_ap();
-  wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
-  ESP_ERROR_CHECK(esp_wifi_init(&init));
-
-  wifi_config_t wc = {0};
-  if (w.ssid[0])
-  {
-    strlcpy((char *)wc.ap.ssid, w.ssid, sizeof(wc.ap.ssid));
-  }
-  else
-  {
-    default_ap_ssid((char *)wc.ap.ssid, sizeof(wc.ap.ssid));
-  }
-  wc.ap.ssid_len = strlen((char *)wc.ap.ssid);
-  wc.ap.channel = 1;
-  wc.ap.max_connection = 4;
-  if (strlen(w.password) >= LND_WIFI_AP_PASSWORD_MIN_LEN)
-  {
-    strlcpy((char *)wc.ap.password, w.password, sizeof(wc.ap.password));
-    wc.ap.authmode = WIFI_AUTH_WPA2_PSK;
-  }
-  else
-  {
-    ESP_LOGW(TAG, "AP password shorter than %d - open network", LND_WIFI_AP_PASSWORD_MIN_LEN);
-    wc.ap.authmode = WIFI_AUTH_OPEN;
-  }
-
-  ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_AP_STACONNECTED, ap_event_handler, NULL));
-  ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_AP_STADISCONNECTED, ap_event_handler, NULL));
-  ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
-  ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &wc));
-  ESP_ERROR_CHECK(esp_wifi_start());
-  ESP_LOGW(TAG, "Access point \"%s\" up, open http://192.168.4.1/", wc.ap.ssid);
-
-  start_http_server();
-
-  // Only now are the network and the site ready - the screen shows the connection data.
-  ap_set_state(LND_AP_UP, (const char *)wc.ap.ssid, wc.ap.authmode == WIFI_AUTH_OPEN ? "" : (const char *)wc.ap.password);
 }
 
 static void webcfg_task(void *arg)
 {
   (void)arg;
+#if LND_WEBCFG_ALWAYS_ON
+  ESP_LOGI(TAG, "Web config task started, bringing up Ethernet");
+  lnd_webcfg_start();
+#else
   ESP_LOGI(TAG, "Web config task started, the access point is off");
+#endif
 
   while (1)
   {
@@ -2001,7 +1949,19 @@ static void webcfg_task(void *arg)
     if (atomic_exchange(&s_start_requested, false) && !atomic_load(&s_running))
     {
       atomic_store(&s_running, true);
-      start_access_point();
+      if (lnd_net_start())
+      {
+        start_http_server();
+      }
+      else
+      {
+        lnd_ap_info_t off = {0};
+        lnd_webcfg_info_set(&off);
+      }
+    }
+    if (atomic_load(&s_running))
+    {
+      lnd_net_tick();
     }
   }
 }
@@ -2020,6 +1980,7 @@ void lnd_webcfg_start(void)
   if (s_ap_info.state == LND_AP_OFF)
   {
     s_ap_info.state = LND_AP_STARTING;
+    s_ap_info.wired = !LND_WEBCFG_WIFI;
   }
   portEXIT_CRITICAL(&s_ap_lock);
   atomic_store(&s_start_requested, true);

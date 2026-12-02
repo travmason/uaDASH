@@ -37,8 +37,8 @@ int lnd_board_btn_get_pin(void)
 
 bool lnd_board_btn_set_pin(int gpio)
 {
-  // 0 in the settings means "the BOOT button of the board" (the settings default). That is GPIO0 on the
-  // S3 boards but not on the P4 board, where GPIO0 is an ordinary pin and BOOT is GPIO35.
+  // 0 in the settings means "the board's own button" (the settings default): GPIO0 (BOOT) on the S3
+  // boards, GPIO14 on the P4 board, where GPIO0 is an ordinary pin and BOOT is taken by Ethernet.
   if (gpio == 0)
   {
     gpio = LND_BTN_BOOT_PIN;

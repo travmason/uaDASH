@@ -338,9 +338,25 @@
 // The USB hub's reset line (the panel's touch is a USB HID device behind it, not supported yet).
 #define LND_USB_HUB_RST_PIN GPIO_NUM_21
 
-// BOOT button: GPIO35, pulled up on the board, closes to GND. Like GPIO0 on the S3 it is the strapping
-// pin that selects download mode: do not hold it at power-on.
-#define LND_BTN_BOOT_PIN    GPIO_NUM_35
+// Ethernet: the P4's EMAC in RMII mode to an IP101 PHY (address 1), the PHY's 50 MHz clock into GPIO50.
+// Pins as in Olimex's board demo and the board's schematic (Rev. D).
+#define LND_ETH_PHY_ADDR    1
+#define LND_ETH_PIN_PHY_RST GPIO_NUM_51
+#define LND_ETH_PIN_MDC     GPIO_NUM_31
+#define LND_ETH_PIN_MDIO    GPIO_NUM_52
+#define LND_ETH_PIN_REF_CLK GPIO_NUM_50
+#define LND_ETH_PIN_TX_EN   GPIO_NUM_49
+#define LND_ETH_PIN_TXD0    GPIO_NUM_34
+#define LND_ETH_PIN_TXD1    GPIO_NUM_35
+#define LND_ETH_PIN_CRS_DV  GPIO_NUM_28
+#define LND_ETH_PIN_RXD0    GPIO_NUM_29
+#define LND_ETH_PIN_RXD1    GPIO_NUM_30
+
+// The button. The board's BOOT button sits on GPIO35, which is also the Ethernet's RMII_TXD1 (same net on
+// the schematic): once Ethernet runs the pin carries transmit data and cannot be read as a button (do not
+// press BOOT while the dash runs). The button is an external one between GPIO14 (EXT1 header) and GND,
+// as in the p4_production_test project; another free GPIO can be set from the web page.
+#define LND_BTN_BOOT_PIN    GPIO_NUM_14
 
 // OLIMEX_P4_PC end
 
@@ -442,7 +458,7 @@ bool lnd_board_btn_pressed(void);
 // The button is LND_BTN_BOOT_PIN until another pin is set (from the settings). A pin the board itself uses (panel, touch,
 // CAN, SD, backlight), the chip (flash, PSRAM, USB) or that does not exist is refused; the BOOT pin is always allowed.
 bool lnd_board_pin_reserved(int gpio);
-bool lnd_board_btn_set_pin(int gpio);  // false: refused, the pin stays; 0 = the board's BOOT button
+bool lnd_board_btn_set_pin(int gpio);  // false: refused, the pin stays; 0 = the board's button (LND_BTN_BOOT_PIN)
 int lnd_board_btn_get_pin(void);
 
 #ifdef __cplusplus

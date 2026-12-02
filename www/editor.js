@@ -2,7 +2,8 @@
 // every edit changes `doc` and redraws. Fields left out of a widget take the firmware's
 // defaults, which DEFAULTS repeats (layout.c, parse_widget) so the preview matches.
 
-const SCREEN_W = 800, SCREEN_H = 480;
+// The size of the board's screen, from /api/status (800x480 until it has answered).
+let SCREEN_W = 800, SCREEN_H = 480;
 const SNAP = 5;   // dragging moves in steps of 5 px; hold Shift for 1 px
 const AMBER = '#f5b800';
 const NAME_RE = /^[A-Za-z0-9_]{1,15}$/;
@@ -77,12 +78,14 @@ function previewImage(name) {
 }
 
 // The property panel: groups of [key, label key, kind, min, max, step]. The first group is open.
+// 'W' / 'H' as a limit is the width / height of the screen (lim()).
 const N = (k, l, a, b, s) => [k, l, 'num', a, b, s];
+const lim = (x) => (x === 'W' ? SCREEN_W : x === 'H' ? SCREEN_H : x);
 const SCHEMA = {
   tile: [
     ['ed_g_content', [['signal', 'ed_signal', 'signal'], ['text', 'ed_tile_title', 'text'], ['unit', 'ed_tile_unit', 'text'],
       ['decimals', 'ed_decimals', 'num', -1, 3], ['div', 'ed_div', 'num', null, null, 'any'], ['round', 'ed_round', 'num', 0, null, 'any']]],
-    ['ed_g_size', [N('w', 'ed_width', 40, 800), N('h', 'ed_height', 20, 480), N('pad', 'ed_pad', 0, 100), N('radius', 'ed_radius', 0, 100),
+    ['ed_g_size', [N('w', 'ed_width', 40, 'W'), N('h', 'ed_height', 20, 'H'), N('pad', 'ed_pad', 0, 100), N('radius', 'ed_radius', 0, 100),
       ['bg_color', 'ed_panel_color', 'color'], ['zone_bg', 'ed_zone_bg', 'bool']]],
     ['ed_g_value', [['font', 'ed_value_font', 'font'], ['color', 'ed_value_color', 'color'], ['zone_color', 'ed_zone_color', 'bool'], ['align', 'ed_align', 'select', ['left', 'center', 'right'], 'ed_align_'],
       N('value_dx', 'ed_dx', -300, 300), N('value_dy', 'ed_value_dy', -100, 100)]],
@@ -94,11 +97,11 @@ const SCHEMA = {
   ],
   value: [
     ['ed_g_content', [['signal', 'ed_signal', 'signal'], ['decimals', 'ed_decimals', 'num', -1, 3], ['div', 'ed_div', 'num', null, null, 'any'], ['round', 'ed_round', 'num', 0, null, 'any'], ['zone_color', 'ed_zone_color', 'bool']]],
-    ['ed_g_value', [N('w', 'ed_width', 20, 800), ['font', 'ed_font', 'font'], ['color', 'ed_color', 'color']]],
+    ['ed_g_value', [N('w', 'ed_width', 20, 'W'), ['font', 'ed_font', 'font'], ['color', 'ed_color', 'color']]],
   ],
   text: [['ed_g_content', [['text', 'ed_text', 'text'], ['font', 'ed_font', 'font'], ['color', 'ed_color', 'color']]]],
   dial: [
-    ['ed_g_content', [['signal', 'ed_signal', 'signal'], N('w', 'ed_diameter', 100, 480), ['bg_color', 'ed_disc_color', 'color'],
+    ['ed_g_content', [['signal', 'ed_signal', 'signal'], N('w', 'ed_diameter', 100, 'H'), ['bg_color', 'ed_disc_color', 'color'],
       ['bg_image', 'ed_bg_image', 'image', []], N('bezel_w', 'ed_bezel_w', 0, 60), ['bezel_color', 'ed_bezel_color', 'color']]],
     ['ed_g_scale', [N('angle', 'ed_sweep_deg', 10, 360), N('rotation', 'ed_start_angle', -360, 360), N('ticks', 'ed_ticks', 2, 101), N('major_every', 'ed_major', 1, 50),
       N('major_len', 'ed_major_len', 0, 100), N('minor_len', 'ed_minor_len', 0, 100), N('major_w', 'ed_major_w', 1, 20), N('minor_w', 'ed_minor_w', 1, 20),
@@ -115,7 +118,7 @@ const SCHEMA = {
   ],
   bar: [
     ['ed_g_content', [['signal', 'ed_signal', 'signal'], ['vertical', 'ed_vertical', 'bool'], ['zone_color', 'ed_zone_color_fill', 'bool']]],
-    ['ed_g_size', [N('w', 'ed_width', 10, 800), N('h', 'ed_height', 10, 480), N('radius', 'ed_radius', 0, 100)]],
+    ['ed_g_size', [N('w', 'ed_width', 10, 'W'), N('h', 'ed_height', 10, 'H'), N('radius', 'ed_radius', 0, 100)]],
     ['ed_g_frame', [['color', 'ed_fill_color', 'color'], ['bg_color', 'ed_empty_color', 'color'], N('bg_opa', 'ed_empty_opa', 0, 255),
       N('border_w', 'ed_border_w', 0, 20), ['border_color', 'ed_border_color', 'color']]],
     ['ed_g_marks', [N('mark_step', 'ed_mark_step', 0, null, 'any'), N('mark_div', 'ed_mark_div', null, null, 'any'), ['mark_font', 'ed_font', 'font'],
@@ -123,7 +126,7 @@ const SCHEMA = {
   ],
   segments: [
     ['ed_g_content', [['signal', 'ed_signal', 'signal'], N('count', 'ed_count', 1, 32), ['zone_color', 'ed_seg_zone', 'bool']]],
-    ['ed_g_size', [N('w', 'ed_width', 10, 800), N('h', 'ed_height', 4, 480), N('gap', 'ed_gap', 0, 50), N('radius', 'ed_radius', 0, 50)]],
+    ['ed_g_size', [N('w', 'ed_width', 10, 'W'), N('h', 'ed_height', 4, 'H'), N('gap', 'ed_gap', 0, 50), N('radius', 'ed_radius', 0, 50)]],
     ['ed_g_lamps', [['color', 'ed_lit_color', 'color'], ['off_color', 'ed_off_color', 'color'], N('start', 'ed_seg_start', null, null, 'any'),
       N('end', 'ed_seg_end', null, null, 'any'), N('flash_above', 'ed_flash_above', null, null, 'any')]],
   ],
@@ -602,8 +605,9 @@ function inputFor(spec, w, bind) {
   }
   if (kind === 'text') return field(label, `<input class="form-control form-control-sm" data-k="${id}" value="${esc(w[key] !== undefined ? w[key] : (v || ''))}">`);
   if (kind === 'num') {
+    const lo = lim(a), hi = lim(b);
     return field(label, `<input type="number" class="form-control form-control-sm" data-k="${id}" value="${v === undefined ? '' : v}"` +
-      `${a !== null && a !== undefined ? ` min="${a}"` : ''}${b !== null && b !== undefined ? ` max="${b}"` : ''} step="${step || 1}">`);
+      `${lo !== null && lo !== undefined ? ` min="${lo}"` : ''}${hi !== null && hi !== undefined ? ` max="${hi}"` : ''} step="${step || 1}">`);
   }
   if (kind === 'color') return field(label, `<input type="color" class="form-control form-control-color" data-k="${id}" value="${esc(v || '#ffffff')}">`);
   if (kind === 'font') return field(label, fontSelect(id, v));
@@ -836,7 +840,18 @@ window.addEventListener('resize', fitStage);
 // ---------------------------------------------------------------------------
 // Load / apply / reset
 // ---------------------------------------------------------------------------
+// The stage is the board's screen: 800x480 on the S3 boards, 1600x720 on the P4 board.
+async function loadScreen() {
+  const s = await api('GET', '/api/status');
+  if (s.ok && s.data.screen && s.data.screen.w > 0 && s.data.screen.h > 0) { SCREEN_W = s.data.screen.w; SCREEN_H = s.data.screen.h; }
+  stage.style.width = SCREEN_W + 'px';
+  stage.style.height = SCREEN_H + 'px';
+  $('screenSize').textContent = SCREEN_W + '×' + SCREEN_H;
+  fitStage();
+}
+
 async function load() {
+  await loadScreen();
   const r = await api('GET', '/api/layout');
   if (!r.ok) { toast(t('ed_err_load') + ': ' + errText(r), false); return; }
   doc = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;

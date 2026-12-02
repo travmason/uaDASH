@@ -49,8 +49,8 @@ BOARDS = [
 UNTESTED_BOARDS = [
     "JC8048W550C",
     "Sunton_S3_LCD7",
-    # ESP32-P4 + 1600x720 HDMI panel: display path validated in p4_production_test, this firmware not yet
-    # tried on the board. No Wi-Fi on the P4, so no web interface / OTA page for now.
+    # ESP32-P4 + 1600x720 HDMI panel: display settings from p4_production_test, this firmware not yet
+    # tried on the board. No Wi-Fi on the P4: the web interface and /ota run over its Ethernet port.
     "OLIMEX_P4_PC",
 ]
 

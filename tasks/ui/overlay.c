@@ -110,10 +110,28 @@ void lnd_overlay_update(void)
     toast_until = 0;
   }
 
-  if (info.state != last_state)
+  // Ethernet (the P4 board) is up from power-on: there is no "starting" card for it (no cable in the
+  // car would keep it on screen), only the address for a while each time it changes.
+  static char last_addr[sizeof(info.addr)];
+  const bool changed = info.state != last_state || strcmp(info.addr, last_addr) != 0;
+  if (changed)
   {
     last_state = info.state;
-    if (info.state == LND_AP_STARTING)
+    strlcpy(last_addr, info.addr, sizeof(last_addr));
+    char url[32];
+    snprintf(url, sizeof(url), "http://%s", info.addr);
+    if (info.wired)
+    {
+      if (info.state == LND_AP_UP)
+      {
+        up_ms = now;
+        lv_label_set_text(s_ap_title, LV_SYMBOL_UPLOAD "  Ethernet");
+        lv_label_set_text(s_ap_l1, url);
+        lv_label_set_text(s_ap_l2, info.link_local ? "Link-local (no DHCP)" : "DHCP");
+        lv_label_set_text(s_ap_l3, "");
+      }
+    }
+    else if (info.state == LND_AP_STARTING)
     {
       lv_label_set_text(s_ap_title, LV_SYMBOL_WIFI "  Wi-Fi");
       lv_label_set_text(s_ap_l1, "Starting...");
@@ -128,11 +146,12 @@ void lnd_overlay_update(void)
       lv_label_set_text(s_ap_title, LV_SYMBOL_WIFI "  Wi-Fi");
       lv_label_set_text(s_ap_l1, info.ssid);
       lv_label_set_text(s_ap_l2, pass);
-      lv_label_set_text(s_ap_l3, "http://192.168.4.1");
+      lv_label_set_text(s_ap_l3, url);
     }
   }
 
-  const bool card = info.state == LND_AP_STARTING || (info.state == LND_AP_UP && now - up_ms < LND_AP_CARD_MS);
+  const bool starting = info.state == LND_AP_STARTING && !info.wired;
+  const bool card = starting || (info.state == LND_AP_UP && now - up_ms < LND_AP_CARD_MS);
   if (card != card_shown)
   {
     card_shown = card;
@@ -141,13 +160,26 @@ void lnd_overlay_update(void)
 
   if (info.state == LND_AP_UP)
   {
-    if (info.clients != last_clients)
+    if (info.wired)
+    {
+      if (changed)
+      {
+        lv_label_set_text(s_ap_badge, LV_SYMBOL_UPLOAD " LAN");
+        last_clients = -1;
+      }
+    }
+    else if (info.clients != last_clients)
     {
       last_clients = info.clients;
       char txt[24];
       snprintf(txt, sizeof(txt), LV_SYMBOL_WIFI " %u", (unsigned)info.clients);
       lv_label_set_text(s_ap_badge, txt);
     }
-    lv_obj_set_hidden(s_ap_badge, false);
+  }
+  static bool badge_shown;
+  if ((info.state == LND_AP_UP) != badge_shown)
+  {
+    badge_shown = info.state == LND_AP_UP;
+    lv_obj_set_hidden(s_ap_badge, !badge_shown);
   }
 }

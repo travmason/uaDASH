@@ -24,7 +24,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="wifiCard">
     <div class="card-header" data-i18n="acc_wifi"></div>
     <div class="card-body">
       <p class="text-muted small" data-i18n="acc_wifi_hint"></p>
@@ -55,6 +55,8 @@ async function loadAuth() {
   if (r.ok) { authOn = !!r.data.enabled; renderAuth(); }
 }
 async function loadWifi() {
+  const s = await api('GET', '/api/status');
+  if (s.ok && s.data.net === 'ethernet') { $('wifiCard').classList.add('d-none'); return; }   // the board has no Wi-Fi
   const r = await api('GET', '/api/wifi');
   if (!r.ok) return;
   $('ssidNow').textContent = r.data.ssid;
