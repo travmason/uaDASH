@@ -3,7 +3,7 @@
 [English](README.md) | **Русский**
 
 [![Platform](https://img.shields.io/badge/platform-ESP32--S3-blue)](https://www.espressif.com/en/products/socs/esp32-s3)
-[![Framework](https://img.shields.io/badge/framework-ESP--IDF%20v6.0-red)](https://github.com/espressif/esp-idf)
+[![Framework](https://img.shields.io/badge/framework-ESP--IDF%20v6.1.1-red)](https://github.com/espressif/esp-idf)
 [![GUI](https://img.shields.io/badge/GUI-LVGL%209-orange)](https://lvgl.io)
 
 Прошивка приборной панели на RGB-экранах 800×480 с тачем на ESP32-S3: данные приходят по CAN от ЭБУ
@@ -48,7 +48,7 @@
 
 ## Железо
 
-Поддерживаются четыре платы (`NDASH_BOARD`); на плате JC8048W550C 5" и на Sunton прошивка не проверялась:
+Поддерживаются пять плат (`NDASH_BOARD`), плата задаёт и чип; на плате JC8048W550C 5" и на Sunton прошивка не проверялась:
 
 | Плата | `NDASH_BOARD` | Примечание |
 |---|---|---|
@@ -56,8 +56,27 @@
 | Waveshare ESP32-S3-Touch-LCD-5 (800×480) | `WAVESHARE_S3_LCD5` | CH422G |
 | JC8048W550C 5" | `JC8048W550C` | выводы SD не сверены со схемой |
 | Sunton ESP32-S3 LCD7 | `Sunton_S3_LCD7` | выводы SD не сверены со схемой |
+| Olimex ESP32-P4-PC + Waveshare 10.4HP-CAPQLED (1600×720, HDMI) | `OLIMEX_P4_PC` | **ESP32-P4, перенос в работе**, см. ниже |
 
 Нужен ESP32-S3 с **октальным PSRAM** (кадровые буферы не помещаются во внутреннюю RAM).
+
+### Плата на ESP32-P4 (перенос в работе)
+
+`OLIMEX_P4_PC` собирается под ESP32-P4 для Olimex ESP32-P4-PC и выводит картинку на панель-полосу 1600×720 по HDMI
+через мост LT8912B на плате (`common/board/board_p4.c`). Настройки дисплея взяты из проекта p4_production_test, где они
+работали на этой плате; **сама эта прошивка на плате ещё не запускалась.**
+
+- **Ревизия чипа:** сборка для ESP32-P4 **rev 1.x** (`sdkconfig.defaults.esp32p4`). На чипах rev 3.x она не работает,
+  и наоборот.
+- **Дисплей:** кадровый буфер RGB888 (rev 1.x не умеет отдавать RGB565 по HDMI), LVGL рисует полосами по 30 строк.
+  Тайминг HDMI 1600×720, 60 Гц; если панель на нём не синхронизируется, переключите `LND_HDMI_TIMING` в `board.h` на
+  тайминг производителя (55,8 Гц).
+- **В этой сборке:** дисплей, CAN (EXT1, выводы 9/10: GPIO15 TX, GPIO16 RX), кнопка BOOT (GPIO35), запись лога на
+  microSD (SDMMC, 4 бита).
+- **Пока нет:** у ESP32-P4 **нет Wi-Fi**, поэтому на этой плате пока нет веб-интерфейса, страницы `/ota` и точки
+  доступа (веб-интерфейс через Ethernet платы - следующий шаг). Тач (USB HID панели) пока не поддерживается. Встроенная
+  раскладка сделана для 800×480 и занимает левый верхний угол экрана 1600×720, пока нет раскладки под широкую панель.
+  Яркость не регулируется (у монитора своя подсветка).
 
 - **CAN-трансивер** 3,3 В (SN65HVD230 или TJA1051T/3) на выводах CAN платы; на Waveshare 7" он уже есть, выводы -
   `LND_CAN_RX_PIN` / `LND_CAN_TX_PIN` в `common/board/board.h`.
@@ -96,7 +115,8 @@ tasks/
   webcfg/        точка доступа Wi-Fi, HTTP-сервер, REST API, OTA
   logger/        лог на microSD (MLG)
 common/
-  board/         выводы и тайминги плат, I2C, CH422G, подсветка, RGB-панель, SD
+  board/         выводы и тайминги плат; board.c: платы на S3 (I2C, CH422G, подсветка, RGB-панель, SD),
+                 board_p4.c: плата на ESP32-P4 (MIPI-DSI + HDMI-мост LT8912B, карта SDMMC)
   config/        conf.h (все константы), раскладка, настройки, команды bench, авторизация
   signals/       хранилище сигналов (значения, зоны, таймауты), генератор демо
   media/         раздел media (картинки, шрифты)
@@ -111,7 +131,8 @@ tools/           релизный скрипт, упаковщик веба, м�
 
 ## Требования
 
-- ESP-IDF **v6.0** (v5.1+ должен работать), таргет `esp32s3`
+- ESP-IDF **v6.1.1** (v6.0.x не собирает плату на ESP32-P4: её esp_lvgl_port нужен колбэк DSI, который есть только
+  в v6.1+). Таргет (`esp32s3` / `esp32p4`) следует из платы.
 - Python 3 (скрипты сборки и релиза), USB-кабель к плате
 
 ## Быстрый старт
@@ -129,15 +150,19 @@ tools/           релизный скрипт, упаковщик веба, м�
 
 ### Сборка из исходников
 
-Плата выбирается при сборке, значения по умолчанию нет:
+Плата выбирается при сборке, значения по умолчанию нет. Она же задаёт чип, поэтому `idf.py set-target` не нужен.
+У каждого каталога сборки свой `sdkconfig`, так что для каждого чипа - свой каталог:
 
 ```bash
-idf.py set-target esp32s3
 idf.py -D NDASH_BOARD=WAVESHARE_S3_LCD7 build
 idf.py -p COM9 flash monitor
+
+# плата на ESP32-P4, в своём каталоге сборки
+idf.py -B build_p4 -D NDASH_BOARD=OLIMEX_P4_PC build
+idf.py -B build_p4 -p COM9 flash monitor
 ```
 
-> **Windows:** сначала в PowerShell `. "$env:USERPROFILE\esp\v6.0\esp-idf\export.ps1"`. На Waveshare 7" выводы USB заняты
+> **Windows:** сначала в PowerShell `. "$env:USERPROFILE\esp\v6.1.1\esp-idf\export.ps1"`. На Waveshare 7" выводы USB заняты
 > под CAN, поэтому консоль - UART (`NDASH_CONSOLE=uart`, на этой плате по умолчанию).
 
 

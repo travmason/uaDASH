@@ -10,10 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The first two are tried on hardware; the other two only have to build.
-        board: [ WAVESHARE_S3_LCD7, WAVESHARE_S3_LCD5, JC8048W550C, Sunton_S3_LCD7 ]
+        # The first two are tried on hardware; the others only have to build. OLIMEX_P4_PC is the
+        # ESP32-P4 board (the board picks the chip).
+        board: [ WAVESHARE_S3_LCD7, WAVESHARE_S3_LCD5, JC8048W550C, Sunton_S3_LCD7, OLIMEX_P4_PC ]
     runs-on: ubuntu-latest
-    container: espressif/idf:v6.0
+    container: espressif/idf:v6.1.1
 
     steps:
       - uses: actions/checkout@v4

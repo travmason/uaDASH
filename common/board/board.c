@@ -1,3 +1,6 @@
+// Board bring-up for the ESP32-S3 boards (RGB panel). The ESP32-P4 board is in board_p4.c, the
+// parts every board shares (button, backlight percent) in board_common.c.
+
 #include "board.h"
 
 #include <esp_lcd_panel_rgb.h>
@@ -223,24 +226,6 @@ int lnd_board_backlight_get(void)
   return s_backlight;
 }
 
-void lnd_board_backlight_set_pct(int pct)
-{
-  if (pct < 0)
-  {
-    pct = 0;
-  }
-  else if (pct > 100)
-  {
-    pct = 100;
-  }
-  lnd_board_backlight_set(LND_BACKLIGHT_MIN + (LND_BACKLIGHT_MAX - LND_BACKLIGHT_MIN) * pct / 100);
-}
-
-int lnd_board_backlight_get_pct(void)
-{
-  return (s_backlight - LND_BACKLIGHT_MIN) * 100 / (LND_BACKLIGHT_MAX - LND_BACKLIGHT_MIN);
-}
-
 // ---------------------------------------------------------------------------
 // microSD
 // ---------------------------------------------------------------------------
@@ -350,18 +335,6 @@ esp_err_t lnd_board_sd_space(uint64_t *total_kb, uint64_t *free_kb)
   return ESP_OK;
 }
 
-static int s_btn_pin = LND_BTN_BOOT_PIN;
-
-bool lnd_board_btn_pressed(void)
-{
-  return gpio_get_level(s_btn_pin) == 0;
-}
-
-int lnd_board_btn_get_pin(void)
-{
-  return s_btn_pin;
-}
-
 bool lnd_board_pin_reserved(int gpio)
 {
   if (gpio == LND_BTN_BOOT_PIN)
@@ -402,23 +375,4 @@ bool lnd_board_pin_reserved(int gpio)
     }
   }
   return false;
-}
-
-bool lnd_board_btn_set_pin(int gpio)
-{
-  if (lnd_board_pin_reserved(gpio))
-  {
-    return false;
-  }
-  gpio_config_t btn = {
-      .pin_bit_mask = 1ULL << gpio,
-      .mode = GPIO_MODE_INPUT,
-      .pull_up_en = GPIO_PULLUP_ENABLE,
-  };
-  if (gpio_config(&btn) != ESP_OK)
-  {
-    return false;
-  }
-  s_btn_pin = gpio;
-  return true;
 }

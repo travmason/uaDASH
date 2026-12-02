@@ -1,5 +1,6 @@
 # ---- ESP-IDF build system ----
 build/
+build_*/
 sdkconfig
 sdkconfig.old
 managed_components/

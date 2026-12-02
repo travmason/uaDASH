@@ -2,3 +2,8 @@
 dependencies:
   espressif/esp_lcd_touch_gt911:
     version: "^1.0"
+  # The MIPI-DSI -> HDMI bridge of the ESP32-P4 board (board_p4.c).
+  espressif/esp_lcd_lt8912b:
+    version: "^0.2.1"
+    rules:
+      - if: "target == esp32p4"
