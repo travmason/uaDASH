@@ -4,7 +4,6 @@
 #include "settings.h"
 #include "ui_task.h"
 
-#include <esp_lcd_touch.h>
 #include <esp_log.h>
 #include <esp_timer.h>
 #include <stdio.h>
@@ -21,24 +20,6 @@ typedef enum {
   GESTURE_UP,
   GESTURE_DOWN,
 } gesture_t;
-
-// One read of the panel: true - a finger is down at (x, y). A failed read counts as "no finger".
-static bool read_touch(esp_lcd_touch_handle_t tp, int *x, int *y)
-{
-  if (esp_lcd_touch_read_data(tp) != ESP_OK)
-  {
-    return false;
-  }
-  esp_lcd_touch_point_data_t p;
-  uint8_t n = 0;
-  if (esp_lcd_touch_get_data(tp, &p, &n, 1) != ESP_OK || n == 0)
-  {
-    return false;
-  }
-  *x = p.x;
-  *y = p.y;
-  return true;
-}
 
 static gesture_t classify(int dx, int dy, int64_t ms)
 {
@@ -78,8 +59,7 @@ static void change_brightness(int delta_pct, bool *dirty, int64_t *changed_ms)
 static void touch_task(void *arg)
 {
   (void)arg;
-  esp_lcd_touch_handle_t tp = lnd_board_touch();
-  if (tp == NULL)
+  if (!lnd_board_touch_present())
   {
     ESP_LOGW(TAG, "no touch panel, the task ends");
     vTaskDelete(NULL);
@@ -98,7 +78,7 @@ static void touch_task(void *arg)
     const int64_t now = esp_timer_get_time() / 1000;
 
     int x, y;
-    if (read_touch(tp, &x, &y))
+    if (lnd_board_touch_read(&x, &y))
     {
       lost = 0;
       if (!down)

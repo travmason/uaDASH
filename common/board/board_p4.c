@@ -7,6 +7,7 @@
 // buffers in PSRAM that LVGL draws into directly and that are swapped at VSYNC (ui_task.c).
 
 #include "board.h"
+#include "usb_touch_p4.h"
 
 #include <driver/gpio.h>
 #include <driver/i2c_master.h>
@@ -39,10 +40,14 @@ esp_lcd_panel_handle_t lnd_board_lcd_panel(void)
   return s_panel;
 }
 
-esp_lcd_touch_handle_t lnd_board_touch(void)
+bool lnd_board_touch_present(void)
 {
-  // The panel's touch is a USB HID device behind the board's USB hub: not supported yet.
-  return NULL;
+  return true;  // the USB host runs; the panel may be plugged in later
+}
+
+bool lnd_board_touch_read(int *x, int *y)
+{
+  return lnd_usb_touch_read(x, y);
 }
 
 // ---------------------------------------------------------------------------
@@ -188,6 +193,8 @@ void lnd_board_init(void)
   ESP_ERROR_CHECK(i2c_bus_init());
   // Without a display nothing else is useful, so a failure here stops the start (the reason is logged).
   ESP_ERROR_CHECK(hdmi_init());
+  // The touch panel (USB HID behind the hub): its own task, the panel can come and go.
+  lnd_usb_touch_start();
 }
 
 // ---------------------------------------------------------------------------

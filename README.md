@@ -90,8 +90,13 @@ board in the p4_production_test project; **this firmware itself has not been tri
   picture, the dials only draw a pointer riding the scale and the number), with oil temperature / pressure bars, boost /
   AFR / battery readouts in the middle column and fuel / coolant lamps on the tracks; **Track** (an rpm band, the speed in
   big digits, four readouts) and **Data** (speed and rpm bars, the signals as numbers). The layout editor works at 1600×720.
-- **Not yet:** touch (the panel's USB HID); the turn, light and warning lamps of the original cluster (no lamp signals
-  yet). No brightness control (the monitor has its own).
+- **Touch:** the panel's USB HID touch on any of the board's USB-A sockets (`common/board/usb_touch_p4.c`), for the same
+  swipes as on the S3 boards; it can be plugged in after power-on. The sockets sit behind a USB 2.0 hub and the panel is
+  a Full-Speed device, which needs a transaction translator the ESP-IDF USB host does not have, so the USB host runs as a
+  Full/Low-Speed-only host (USB 1.1 speeds on the sockets). Not yet tried on the board: the log shows what the panel's
+  report descriptor was decoded to, or dumps it.
+- **Not yet:** the turn, light and warning lamps of the original cluster (no lamp signals yet). No brightness control
+  (the monitor has its own).
 
 - **CAN transceiver**: 3.3 V (SN65HVD230 or TJA1051T/3) on the CAN pins of the board; on the Waveshare 7" the
   board already has one, the pins are `LND_CAN_RX_PIN` / `LND_CAN_TX_PIN` in `common/board/board.h`.
