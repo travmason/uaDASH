@@ -49,7 +49,7 @@ tools\build_release.bat --board WAVESHARE_S3_LCD7 --no-zip
 
 ```powershell
 # PowerShell
-. $env:USERPROFILE\esp\v6.0\esp-idf\export.ps1
+. $env:USERPROFILE\esp\v6.1.1\esp-idf\export.ps1
 python tools\build_release.py
 ```
 

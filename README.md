@@ -3,7 +3,7 @@
 **English** | [Русский](README_ru.md)
 
 [![Platform](https://img.shields.io/badge/platform-ESP32--S3-blue)](https://www.espressif.com/en/products/socs/esp32-s3)
-[![Framework](https://img.shields.io/badge/framework-ESP--IDF%20v6.0-red)](https://github.com/espressif/esp-idf)
+[![Framework](https://img.shields.io/badge/framework-ESP--IDF%20v6.1.1-red)](https://github.com/espressif/esp-idf)
 [![GUI](https://img.shields.io/badge/GUI-LVGL%209-orange)](https://lvgl.io)
 
 Firmware for a car dashboard on 800×480 RGB touch screens with an ESP32-S3: data comes from the CAN bus
@@ -50,7 +50,7 @@ Home, Screens (the editor with a preview), Media, CAN, Logs, Bench.
 
 ## Hardware
 
-Four boards are supported (`NDASH_BOARD`):
+Five boards are supported (`NDASH_BOARD`); the board also picks the chip:
 
 | Board | `NDASH_BOARD` | Notes |
 |---|---|---|
@@ -58,8 +58,25 @@ Four boards are supported (`NDASH_BOARD`):
 | Waveshare ESP32-S3-Touch-LCD-5 (800×480) | `WAVESHARE_S3_LCD5` | CH422G |
 | JC8048W550C 5" | `JC8048W550C` | not tested on hardware; SD pins not checked against the schematic |
 | Sunton ESP32-S3 LCD7 | `Sunton_S3_LCD7` | not tested on hardware; SD pins not checked against the schematic |
+| Olimex ESP32-P4-PC + Waveshare 10.4HP-CAPQLED (1600×720 HDMI) | `OLIMEX_P4_PC` | **ESP32-P4, port in progress**, see below |
 
 ESP32-S3 with **octal PSRAM** is required (the frame buffers do not fit into internal RAM).
+
+### ESP32-P4 board (port in progress)
+
+`OLIMEX_P4_PC` builds for the ESP32-P4 on the Olimex ESP32-P4-PC and drives a 1600×720 bar panel over HDMI
+through the board's LT8912B bridge (`common/board/board_p4.c`). The display settings are the ones that ran on this
+board in the p4_production_test project; **this firmware itself has not been tried on the board yet.**
+
+- **Chip revision:** the build is for ESP32-P4 **rev 1.x** silicon (`sdkconfig.defaults.esp32p4`). It does not run on
+  rev 3.x chips and the other way round.
+- **Display:** RGB888 frame buffer (rev 1.x cannot send RGB565 over HDMI), LVGL drawing in 30-line strips. HDMI timing
+  1600×720 at 60 Hz; if the panel does not lock onto it, set `LND_HDMI_TIMING` in `board.h` to the vendor timing (55.8 Hz).
+- **In this build:** display, CAN (EXT1 pins 9/10: GPIO15 TX, GPIO16 RX), the BOOT button (GPIO35), microSD logging (4-bit SDMMC).
+- **Not yet:** the ESP32-P4 has **no Wi-Fi**, so there is no web interface, no `/ota` page and no access point on this
+  board for now (the web interface over the board's Ethernet is the next step). Touch (the panel's USB HID) is not
+  supported yet. The built-in layout is made for 800×480 and sits in the top-left corner of the 1600×720 screen until a
+  layout for the wide panel exists. No brightness control (the monitor has its own).
 
 - **CAN transceiver**: 3.3 V (SN65HVD230 or TJA1051T/3) on the CAN pins of the board; on the Waveshare 7" the
   board already has one, the pins are `LND_CAN_RX_PIN` / `LND_CAN_TX_PIN` in `common/board/board.h`.
@@ -100,7 +117,8 @@ tasks/
   webcfg/        Wi-Fi AP, HTTP server, REST API, OTA
   logger/        microSD log (MLG)
 common/
-  board/         pins and timings of the boards, I2C, CH422G, backlight, RGB panel, SD
+  board/         pins and timings of the boards; board.c: S3 boards (I2C, CH422G, backlight, RGB panel, SD),
+                 board_p4.c: the ESP32-P4 board (MIPI-DSI + LT8912B HDMI, SDMMC card)
   config/        conf.h (all constants), layout, settings, bench commands, auth
   signals/       signal store (values, zones, timeouts), demo generator
   media/         media partition (pictures, fonts)
@@ -111,7 +129,8 @@ tools/           release script, web packer, mock server
 
 ## Requirements
 
-- ESP-IDF **v6.0** (v5.1+ should work), target `esp32s3`
+- ESP-IDF **v6.1.1** (v6.0.x cannot build the ESP32-P4 board: its esp_lvgl_port needs a DSI callback that only
+  v6.1+ has). The target (`esp32s3` / `esp32p4`) follows the board.
 - Python 3 (build and release scripts), a USB cable to the board
 
 ## Quick start
@@ -130,15 +149,19 @@ or without a cable from the `/ota` page. How the releases are made: see "Release
 
 ### Build from source
 
-The board is chosen at build time, there is no default:
+The board is chosen at build time, there is no default. It also picks the chip, so there is no
+`idf.py set-target`. Each build directory keeps its own `sdkconfig`, so use one directory per chip:
 
 ```bash
-idf.py set-target esp32s3
 idf.py -D NDASH_BOARD=WAVESHARE_S3_LCD7 build
 idf.py -p COM9 flash monitor
+
+# the ESP32-P4 board, in its own build directory
+idf.py -B build_p4 -D NDASH_BOARD=OLIMEX_P4_PC build
+idf.py -B build_p4 -p COM9 flash monitor
 ```
 
-> 💡 **Windows:** `. "$env:USERPROFILE\esp\v6.0\esp-idf\export.ps1"` in PowerShell first. On the Waveshare 7"
+> 💡 **Windows:** `. "$env:USERPROFILE\esp\v6.1.1\esp-idf\export.ps1"` in PowerShell first. On the Waveshare 7"
 > the USB pins are the CAN pins, so the console is a UART (`NDASH_CONSOLE=uart`, the default on that board).
 
 ### First run

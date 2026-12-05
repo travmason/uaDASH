@@ -1,5 +1,36 @@
 cmake_minimum_required(VERSION 3.16)
 
+# ---------------------------------------------------------------------------
+# Target board (passed as `idf.py -D NDASH_BOARD=<board> build`). There is
+# deliberately no default: the pinout differs per board and flashing a build
+# made for the wrong one drives the wrong GPIOs. The board also picks the chip,
+# so this comes before ESP-IDF is loaded.
+# ---------------------------------------------------------------------------
+set(NDASH_S3_BOARDS JC8048W550C WAVESHARE_S3_LCD7 WAVESHARE_S3_LCD5 Sunton_S3_LCD7)
+set(NDASH_P4_BOARDS OLIMEX_P4_PC)
+set(NDASH_SUPPORTED_BOARDS ${NDASH_S3_BOARDS} ${NDASH_P4_BOARDS})
+set(NDASH_BOARD "" CACHE STRING "Target board: one of ${NDASH_SUPPORTED_BOARDS}")
+if(NOT NDASH_BOARD IN_LIST NDASH_SUPPORTED_BOARDS)
+    string(REPLACE ";" "|" _boards "${NDASH_SUPPORTED_BOARDS}")
+    message(FATAL_ERROR
+        "NDASH_BOARD is '${NDASH_BOARD}' - choose the target board, e.g.:\n"
+        "    idf.py -D NDASH_BOARD=WAVESHARE_S3_LCD5 build\n"
+        "Supported: ${_boards}")
+endif()
+if(NDASH_BOARD IN_LIST NDASH_P4_BOARDS)
+    set(IDF_TARGET esp32p4)
+else()
+    set(IDF_TARGET esp32s3)
+endif()
+
+# Each build directory keeps its own sdkconfig (generated from sdkconfig.defaults and
+# sdkconfig.defaults.<target>), so an ESP32-S3 and an ESP32-P4 build can sit side by side:
+#     idf.py -B build_p4 -D NDASH_BOARD=OLIMEX_P4_PC build
+# Passing -D SDKCONFIG=... still overrides it (tools/build_release.py does).
+if(NOT SDKCONFIG)
+    set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig")
+endif()
+
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
 # Build only main and what it depends on.
@@ -12,29 +43,19 @@ set(EXTRA_COMPONENT_DIRS
     common
 )
 
-set(SUPPORTED_TARGETS esp32s3)
+set(SUPPORTED_TARGETS esp32s3 esp32p4)
 
 # ---------------------------------------------------------------------------
-# Build options (passed as `idf.py -D NAME=value build`; the value is kept in
+# Further build options (passed as `idf.py -D NAME=value build`; the value is kept in
 # the build directory's CMake cache, so it only has to be given once per build
 # directory and again whenever it should change).
 # ---------------------------------------------------------------------------
 
-# Target board. There is deliberately no default: the pinout differs per board
-# and flashing a build made for the wrong one drives the wrong GPIOs.
-set(NDASH_SUPPORTED_BOARDS JC8048W550C WAVESHARE_S3_LCD7 WAVESHARE_S3_LCD5 Sunton_S3_LCD7)
-set(NDASH_BOARD "" CACHE STRING "Target board: one of ${NDASH_SUPPORTED_BOARDS}")
-if(NOT NDASH_BOARD IN_LIST NDASH_SUPPORTED_BOARDS)
-    string(REPLACE ";" "|" _boards "${NDASH_SUPPORTED_BOARDS}")
-    message(FATAL_ERROR
-        "NDASH_BOARD is '${NDASH_BOARD}' - choose the target board, e.g.:\n"
-        "    idf.py -D NDASH_BOARD=WAVESHARE_S3_LCD5 build\n"
-        "Supported: ${_boards}")
-endif()
-
 # Where the log goes: "usb" (the native USB-Serial-JTAG, the default) or "uart" (UART0, for
 # boards with a UART-USB bridge). It is a config default, so it only takes effect when
-# sdkconfig is generated: after changing it delete sdkconfig (or build in a fresh -B dir).
+# sdkconfig is generated: after changing it delete the build directory's sdkconfig (or build
+# in a fresh -B dir). On the ESP32-P4 "usb" keeps ESP-IDF's default: UART0 plus the
+# USB-Serial-JTAG as a second console.
 set(NDASH_CONSOLE "usb" CACHE STRING "Console: usb or uart")
 set(NDASH_LOG_LEVEL "info" CACHE STRING "Log level on the console: info or warn (release builds)")
 set(SDKCONFIG_DEFAULTS "sdkconfig.defaults")

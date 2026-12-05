@@ -12,14 +12,15 @@
 //   WAVESHARE_S3_LCD7  Waveshare ESP32-S3-Touch-LCD-7
 //   WAVESHARE_S3_LCD5  Waveshare ESP32-S3-Touch-LCD-5 (800x480)
 //   Sunton_S3_LCD7     Sunton ESP32-S3 LCD7
+//   OLIMEX_P4_PC       Olimex ESP32-P4-PC + 1600x720 HDMI panel (ESP32-P4; the build target follows the board)
 
 #include <driver/gpio.h>
 #include <stdbool.h>
 #include <esp_lcd_types.h>
 #include <esp_lcd_touch.h>
 
-#if (defined(JC8048W550C) + defined(WAVESHARE_S3_LCD7) + defined(WAVESHARE_S3_LCD5) + defined(Sunton_S3_LCD7)) != 1
-#error "Exactly one board must be selected: idf.py -D NDASH_BOARD=<JC8048W550C|WAVESHARE_S3_LCD7|WAVESHARE_S3_LCD5|Sunton_S3_LCD7> build"
+#if (defined(JC8048W550C) + defined(WAVESHARE_S3_LCD7) + defined(WAVESHARE_S3_LCD5) + defined(Sunton_S3_LCD7) + defined(OLIMEX_P4_PC)) != 1
+#error "Exactly one board must be selected: idf.py -D NDASH_BOARD=<JC8048W550C|WAVESHARE_S3_LCD7|WAVESHARE_S3_LCD5|Sunton_S3_LCD7|OLIMEX_P4_PC> build"
 #endif
 
 #include <esp_lcd_types.h>
@@ -293,13 +294,74 @@
 
 // Sunton_S3_LCD7 end
 
+#elif defined(OLIMEX_P4_PC)
+
+// Olimex ESP32-P4-PC (ESP32-P4, rev 1.x silicon) driving a 1600x720 HDMI bar panel (Waveshare
+// 10.4HP-CAPQLED) through the on-board LT8912B MIPI-DSI -> HDMI bridge. No Wi-Fi on this chip.
+// GPIO numbers of the CAN transceiver are the ones wired on the EXT1 header in the p4_production_test
+// project (pins 9/10); the rest follow Olimex's board demo.
+
+#define LND_LCD_DSI 1  // MIPI-DSI display (board_p4.c), not the RGB panel of the S3 boards
+
+// CAN transceiver pins (TWAI), EXT1 pins 9 / 10
+#define LND_CAN_RX_PIN      GPIO_NUM_16
+#define LND_CAN_TX_PIN      GPIO_NUM_15
+
+// resolution
+#define LND_LCD_WIDTH   1600U
+#define LND_LCD_HEIGHT  720U
+
+// HDMI timing: LND_HDMI_TIMING_60HZ (blanking trimmed to land on 60 Hz with the P4's 80 MHz clock) or
+// LND_HDMI_TIMING_VENDOR (the panel vendor's blanking, 55.8 Hz), if the panel does not lock onto the first.
+#define LND_HDMI_TIMING_60HZ   0
+#define LND_HDMI_TIMING_VENDOR 1
+#define LND_HDMI_TIMING        LND_HDMI_TIMING_60HZ
+
+// MIPI-DSI: 2 lanes; 1600x720 RGB888 at 80 MHz needs >= 960 Mbit/s per lane, 1200 leaves headroom.
+#define LND_DSI_LANES          2
+#define LND_DSI_LANE_MBPS      1200
+#define LND_DSI_PHY_LDO_CHAN   3     // LDO_VO3 powers VDD_MIPI_DPHY
+#define LND_DSI_PHY_LDO_MV     2500
+
+// LVGL draws the screen in strips of this many lines (an RGB888 buffer in internal RAM:
+// 1600 x 30 x 3 = 144 KB, 24 strips a frame), copied into the frame buffer by the 2D-DMA. The
+// p4_production_test project ran 40 lines (192 KB); this firmware has more tasks in internal RAM.
+#define LND_LCD_DSI_DRAW_LINES 30
+
+// I2C bus of the LT8912B (and the audio codec)
+#define LND_I2C_PORT        1
+#define LND_I2C_PIN_SDA     GPIO_NUM_7
+#define LND_I2C_PIN_SCL     GPIO_NUM_8
+#define LND_I2C_FREQ        400000U
+
+// microSD: SDMMC slot 0, 4-bit, on its IO MUX pins (CLK 43, CMD 44, D0-D3 39-42). The card's supply is
+// switched by LND_SD_PIN_PWR (low = on), its IO domain is fed by the P4's on-chip LDO channel 4.
+#define LND_SD_PIN_PWR      GPIO_NUM_45
+#define LND_SD_LDO_CHAN     4
+#define LND_SD_FREQ_KHZ     20000
+
+// The USB hub's reset line (the panel's touch is a USB HID device behind it, not supported yet).
+#define LND_USB_HUB_RST_PIN GPIO_NUM_21
+
+// BOOT button: GPIO35, pulled up on the board, closes to GND. Like GPIO0 on the S3 it is the strapping
+// pin that selects download mode: do not hold it at power-on.
+#define LND_BTN_BOOT_PIN    GPIO_NUM_35
+
+// OLIMEX_P4_PC end
+
 #else
 #error "Unknown board - build with: idf.py -D NDASH_BOARD=<board> build (see common/board/board.h)"
 #endif
 
-// BOOT button (GPIO0): on every supported board. Pulled up, closes to GND. Do not hold it
+#ifndef LND_LCD_DSI
+#define LND_LCD_DSI 0  // the RGB panel of the S3 boards
+#endif
+
+// BOOT button (GPIO0 on the S3 boards). Pulled up, closes to GND. Do not hold it
 // at power-on: it is the strapping pin that selects the download mode.
+#ifndef LND_BTN_BOOT_PIN
 #define LND_BTN_BOOT_PIN GPIO_NUM_0
+#endif
 
 // 1 where GPIO0 is also an RGB data line of the panel (the Waveshare boards: G1). The BOOT button works there, but
 // while the picture is drawn the pin also shows its data: brief false "presses" are possible. Fine for the holds
@@ -310,11 +372,16 @@
 #define LND_BTN_BOOT_SHARED_WITH_LCD 0
 #endif
 
+#if LND_LCD_DSI
+// One RGB888 frame buffer in PSRAM (1600x720: 3.3 MB); LVGL draws in strips (LND_LCD_DSI_DRAW_LINES).
+#define LND_LCD_NUM_FBS 1
+#else
 // Two full-screen frame buffers in PSRAM: esp_lvgl_port renders into one in
 // "direct mode" while the other is on screen and swaps them at VSYNC, which is
 // what makes the picture tear-free. The same buffers are LVGL's draw buffers, so
 // no internal RAM is spent on them.
 #define LND_LCD_NUM_FBS 2
+#endif
 
 // Number of scanlines held in the RGB peripheral's internal-SRAM bounce buffer
 // (refilled from the PSRAM frame buffer). It keeps the picture stable when PSRAM
@@ -322,10 +389,11 @@
 #define LND_BOUNCE_BUFFER_LINES 16
 
 // ---- microSD card (SPI mode) -----------------------------------------------------------------------
-// The card slot of every supported board: MOSI / MISO / SCK on the GPIOs below, chip select on a GPIO
+// The card slot of every S3 board: MOSI / MISO / SCK on the GPIOs below, chip select on a GPIO
 // (LND_SD_PIN_CS) or, on the Waveshare boards, on the CH422G expander (LND_CH422G_IO_SD_CS). The pins
 // are not used by anything else on these boards. Not checked against the schematics of the JC8048W550C
 // and Sunton boards: confirm on the first card.
+#if !LND_LCD_DSI
 #define LND_SD_PIN_MOSI GPIO_NUM_11
 #define LND_SD_PIN_SCK  GPIO_NUM_12
 #define LND_SD_PIN_MISO GPIO_NUM_13
@@ -333,14 +401,16 @@
 #if !defined(WAVESHARE_S3_LCD7) && !defined(WAVESHARE_S3_LCD5)
 #define LND_SD_PIN_CS   GPIO_NUM_10
 #endif
+#endif  // !LND_LCD_DSI (the P4 board's card is on the SDMMC host, see its block above)
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 // Hardware bring-up: I2C bus, IO expander (Waveshare boards), backlight, RGB panel
-// and GT911 touch. The panel is created but nothing is drawn: LVGL is attached to
-// it by the ui task.
+// and GT911 touch on the S3 boards; I2C, MIPI-DSI and the LT8912B HDMI bridge on the
+// P4 board. The panel is created but nothing is drawn: LVGL is attached to it by the
+// ui task.
 void lnd_board_init(void);
 
 // Handles for esp_lvgl_port. The touch handle is NULL if the controller did not
@@ -350,7 +420,8 @@ esp_lcd_touch_handle_t lnd_board_touch(void);
 
 // 1 when the backlight can be dimmed. The Waveshare 5" has only the on/off switch (EXIO2 of the CH422G),
 // no brightness control: swipes, the button and the web page leave the brightness alone there.
-#if defined(WAVESHARE_S3_LCD5)
+// None on the HDMI panel of the P4 board either: the monitor runs its own backlight.
+#if defined(WAVESHARE_S3_LCD5) || defined(OLIMEX_P4_PC)
 #define LND_HAS_BRIGHTNESS 0
 #else
 #define LND_HAS_BRIGHTNESS 1
@@ -379,7 +450,7 @@ bool lnd_board_btn_pressed(void);
 // The button is LND_BTN_BOOT_PIN until another pin is set (from the settings). A pin the board itself uses (panel, touch,
 // CAN, SD, backlight), the chip (flash, PSRAM, USB) or that does not exist is refused; the BOOT pin is always allowed.
 bool lnd_board_pin_reserved(int gpio);
-bool lnd_board_btn_set_pin(int gpio);  // false: refused, the pin stays
+bool lnd_board_btn_set_pin(int gpio);  // false: refused, the pin stays; 0 = the board's BOOT button
 int lnd_board_btn_get_pin(void);
 
 #ifdef __cplusplus

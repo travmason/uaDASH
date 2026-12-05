@@ -1,0 +1,23 @@
+# ESP32-P4 boards (OLIMEX_P4_PC). Loaded by ESP-IDF on top of sdkconfig.defaults when the target is
+# esp32p4 (the board picks the target, see CMakeLists.txt). The display settings are the ones validated
+# on the Olimex ESP32-P4-PC with the 1600x720 HDMI panel in the p4_production_test project.
+
+# Chip revision. ESP-IDF v6 builds for ESP32-P4 rev 3.1+ by default and the bootloader refuses older
+# silicon; the boards in use carry rev 1.x chips (Olimex tested theirs on v1.3). MIN_100 covers all v1.x.
+# A build for rev 1.x does not run on rev 3.x and the other way round.
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+CONFIG_ESP32P4_REV_MIN_100=y
+
+# 32 MB in-package PSRAM: the 1600x720 RGB888 frame buffer (3.3 MB) lives there.
+CONFIG_SPIRAM_MODE_HEX=y
+CONFIG_SPIRAM_SPEED_200M=y
+
+# The DSI bridge streams the whole frame buffer out of PSRAM every frame (1600*720*3 @ 60 Hz =
+# 207 MB/s). With the default 128 KB / 64-byte-line L2 cache this underruns about every 10 s, which
+# can flash the panel blue; wider lines keep up. 512 KB also works but leaves too little internal RAM.
+CONFIG_CACHE_L2_CACHE_256KB=y
+CONFIG_CACHE_L2_CACHE_LINE_128B=y
+
+# The frame buffer is RGB888, so LVGL draws in 24-bit colour (16 would give an RGB565 buffer, which
+# rev 1.x silicon cannot send: solid blue panel).
+CONFIG_LV_COLOR_DEPTH_24=y

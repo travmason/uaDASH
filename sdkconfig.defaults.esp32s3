@@ -1,0 +1,47 @@
+# ESP32-S3 boards (the RGB-panel ones). Loaded by ESP-IDF on top of sdkconfig.defaults when the target
+# is esp32s3 (the board picks the target, see CMakeLists.txt).
+
+# Octal PSRAM: the two 800x480x16bpp frame buffers (~750 KB each) live there.
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+
+# Rendering performance / RGB panel stability (settings borrowed from the
+# roundDash_2.1 project, same S3 + octal-PSRAM + RGB-panel combination):
+#  - 240 MHz CPU instead of the 160 MHz default (-O2 is in sdkconfig.defaults);
+#  - 64-byte data cache line: wider channel to PSRAM (framebuffer reads/writes);
+#  - 32 KB instruction and 64 KB data caches (the maximum): code and data both live in PSRAM, so
+#    the bigger caches speed rendering up by a quarter, for 48 KB of internal RAM;
+#  - code and rodata execute from PSRAM, so writing flash (NVS, OTA) does not
+#    stall the cache and freeze the frame output; this is also what makes the
+#    RGB ISR below safe to run while flash is being written;
+#  - RGB interrupts placed in IRAM, and the LCD DMA restarted on every VSYNC, so
+#    one glitch (e.g. a bandwidth hiccup) cannot leave the picture shifted
+#    permanently.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
+CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB=y
+CONFIG_ESP32S3_DATA_CACHE_64KB=y
+CONFIG_SPIRAM_XIP_FROM_PSRAM=y
+CONFIG_LCD_RGB_ISR_IRAM_SAFE=y
+CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
+
+# None of the 4 S3 boards have an external UART-USB bridge - the only
+# physical port is the S3's native USB (USB-Serial-JTAG), so that's where
+# console/log output actually needs to go. Without this, ESP_LOG* output
+# silently goes to UART0 GPIO43/44, which aren't wired to anything on these
+# boards, and idf.py monitor / any serial terminal on the USB port sees
+# nothing at all. (NDASH_CONSOLE=uart overrides it: sdkconfig.console_uart.)
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# Internal RAM with the access point up (see sdkconfig.defaults):
+#  - code runs from PSRAM anyway, so the IRAM copies of the Wi-Fi / PHY hot paths are not needed;
+#  - no A-MPDU receive aggregation: the config pages do not need the throughput, it costs buffers;
+#  - the buffers of Wi-Fi and lwIP are taken from PSRAM first; fewer static Wi-Fi receive buffers.
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_ESP_WIFI_IRAM_OPT=n
+CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+CONFIG_ESP_PHY_IRAM_OPT=n
+# Aggregation for what the dash sends (the pages go dash -> phone): without it the link gave 1-2 Mbit/s.
+CONFIG_ESP_WIFI_AMPDU_TX_ENABLED=y
+CONFIG_ESP_WIFI_AMPDU_RX_ENABLED=n
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
