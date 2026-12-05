@@ -20,7 +20,9 @@ and screens are switched with swipes.
 | | What |
 |---|---|
 | 🖥️ | 800×480 RGB panel, LVGL 9, two frame buffers in PSRAM, no tearing |
-| 🖼️ | A background picture per screen (any size up to the screen, uploaded on "Media" as "Screen background"); it can carry the dial faces: dials with "Draw the scale" off draw only their needle and number, which is cheaper |
+| 🚦 | **Lamp** widget: a telltale (picture or text) lit by a threshold, optionally flashing — turn, beam, check engine, oil, charge, limiter…; on the ESP32-P4 board the car's lamp circuits come in through optocouplers |
+| 🏁 | **Miata presets** for the 1600×720 panel, with the car's lamps: *classic* (twin dials), *yellow tach*, *ring* and *race logger* looks, each with a Tune page — see [docs/miata.md](docs/miata.md) |
+| 🖼️ | A background picture per screen (any size up to the screen, placed anywhere on it, uploaded on "Media" as "Screen background"); it can carry the dial faces: dials with "Draw the scale" off draw only their needle and number, which is cheaper |
 | 🎨 | Three ready screens out of the box (main, tuning, drive; the generator is `tools/mk_default_layout.py`). Screens built from a JSON layout: dials (background picture, needle line or picture, ticks, pivot), tiles, numbers, text, bars, segment strips; colours of a tile (background / accent / border) can follow the zone of its signal; a zone has a "panel" flag: a red limit fills the panel, an amber warning only colours the number |
 | 🔤 | 18 fonts of the RD set (Orbitron, Michroma, Russo One, Jura, Black Ops One, Segment7) flashed to the media partition; your own fonts and pictures are uploaded on the "Media" page |
 | 📏 | Pressure units on the Home page: absolute pressure kPa / inHg, boost bar / psi (vacuum in inHg); a signal opts in with the "Pressure" field of the signal table |
@@ -90,6 +92,11 @@ board in the p4_production_test project; **this firmware itself has not been tri
   picture, the dials only draw a pointer riding the scale and the number), with oil temperature / pressure bars, boost /
   AFR / battery readouts in the middle column and fuel / coolant lamps on the tracks; **Track** (an rpm band, the speed in
   big digits, four readouts) and **Data** (speed and rpm bars, the signals as numbers). The layout editor works at 1600×720.
+- **Lamp inputs:** the car's lamp circuits through optocouplers on EXT1 — left / right indicator (GPIO17 / 18),
+  headlights (19), high beam (33), handbrake / brake warning (46) — as the signals `turn_l`, `turn_r`, `headlights`,
+  `high_beam`, `brake_sw` for lamp widgets. Wiring: [docs/miata.md](docs/miata.md#wiring-the-lamps).
+- **Miata presets:** [docs/miata.md](docs/miata.md) — classic, yellow tach, ring, race logger; loaded from the layout
+  editor (*Preset…*).
 - **Touch:** the panel's USB HID touch on any of the board's USB-A sockets (`common/board/usb_touch_p4.c`), for the same
   swipes as on the S3 boards; it can be plugged in after power-on. The sockets sit behind a USB 2.0 hub and the panel is
   a Full-Speed device, which needs a transaction translator the ESP-IDF USB host does not have, so the USB host runs as a
@@ -220,7 +227,9 @@ and the editor reject a screen with:
 
 - more than **14 live widgets** (tile, number, dial, bar, segments; static text is free);
 - more than **2 dials**;
-- a *number* or *text* widget over a dial (use a tile or the dial's own value and caption).
+- more than **14 lamps** (they do not count as live widgets: small, and redrawn only when they change);
+- a *number* or *text* widget over a dial that draws its own scale (use a tile or the dial's own value and caption;
+  over a dial with *Draw the scale* off — its face in the screen's picture — numbers and texts are allowed).
 
 Measured in demo mode (all values moving): 16 tiles — 30 fps; one 440 px dial with a background — 30 fps; the
 built-in screen (dial + 8 tiles + segments) — 21 fps; with a needle picture — 15–17 fps. A needle picture is the

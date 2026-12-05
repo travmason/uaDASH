@@ -80,6 +80,17 @@ python tools\build_release.py
 проекта p4_production_test (`art/p4_cluster_source.png`): лампы приглушены, подписи средней колонки убраны. Нужен Pillow.
 Файлы `media_p4/` попадают в раздел media только сборки для P4.
 
+## mk_miata_assets.py, miata_geometry.py
+
+`mk_miata_assets.py` рисует картинки пресетов Miata в `media_p4/`: циферблаты экрана Road (`miata_road.bin`), жёлтый
+тахометр (`miata_yellow.bin`) и кольцо (`miata_ring.bin`) - эти две размером с сам прибор, экран ставит их на место
+(`bg_x` / `bg_y`), - и контрольные лампы `tt_*.bin` (вырезаны из рисунка `art/p4_cluster_source.png`, одноцветные с
+альфой). Шрифты Michroma, Jura, Barlow Condensed и Saira - `art/fonts` (OFL). Геометрия и палитра общие с
+`mk_default_layout.py` - в `miata_geometry.py`. Нужны Pillow и numpy. Подробно: [docs/miata.md](../docs/miata.md).
+
+`mk_default_layout.py` пишет пресеты в `www/presets/` и выносит общие для виджетов одного типа значения в
+`"defaults"` раскладки (`layout.h`): так пресет короче и остаётся место под свои правки (до 16 КБ JSON).
+
 ## webtest/
 
 Мок-сервер платы для отладки веб-интерфейса в обычном браузере без железа - см. [webtest/README.md](webtest/README.md).

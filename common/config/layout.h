@@ -23,7 +23,8 @@
 //         { "type": "segments", "x": 0, "y": 4, "w": 800, "h": 22, "signal": "rpm", "count": 14 },
 //         { "type": "value", "x": 420, "y": 300, "w": 150, "signal": "speed", "font": "48" },
 //         { "type": "text",  "x": 10, "y": 10, "text": "nDash", "font": "20" } ],
-//       "bg_image": "cluster.bin" (optional: a picture of the media partition under the screen) }
+//       "bg_image": "cluster.bin" (optional: a picture of the media partition under the screen),
+//       "bg_x": 0, "bg_y": 0 (optional: where its top-left corner goes, px) }
 //   ]
 // }
 //
@@ -34,10 +35,16 @@
 //   "dial"      a round scale with coloured zones, a needle and, optionally, a number in the middle
 //   "bar"       a horizontal or vertical bar filling with the value, with scale marks beside it
 //   "segments"  a row of lamps (shift light) lighting up with the value
+//   "lamp"      a telltale: a picture ("image", a .bin of the media partition) or a text on a box, lit while
+//               the signal is at or above "above" (default 0.5: an on/off signal) or at or below "below";
+//               unlit it is drawn at "off_opa" (0..255, 0 - hidden); "flash": lit, it blinks
 //   "value"     just the number
 //   "text"      a static label
 // Every widget can leave out any field: it takes the default of its type (the defaults are
-// in layout.c, parse_widget, and repeated by the web editor).
+// in layout.c, parse_widget, and repeated by the web editor), or the layout's own default for the type:
+//   "defaults": { "tile": { "font": "orbitron_56", "bg_color": "#0b0d11" }, "lamp": { ... } }
+// (optional, next to "signals" and "screens"; any widget key, applied under the widget's own keys).
+// It keeps a layout of many alike widgets short: the JSON has to fit in LND_LAYOUT_JSON_MAX.
 //
 // Range, unit and decimals come from the signal table; a widget can override unit
 // ("unit"), decimals ("decimals") and show the value divided by "div" (colour zones
@@ -48,7 +55,7 @@
 
 #define LND_LAYOUT_MAX_ZONES 4
 #define LND_LAYOUT_MAX_LABELS 16
-#define LND_LAYOUT_MAX_SIGNALS 16 // <= LND_SIGNAL_MAX_COUNT (common/signals)
+#define LND_LAYOUT_MAX_SIGNALS 32 // <= LND_SIGNAL_MAX_COUNT (common/signals)
 #define LND_LAYOUT_MAX_SEGMENTS 32
 #define LND_FONT_NAME_LEN 32  // a built-in font name, or the file name of a font of the media partition
 #define LND_MEDIA_NAME_LEN 32  // a file name in the media partition (up to 31 characters)
@@ -60,6 +67,7 @@ typedef enum {
   LND_WIDGET_TEXT,
   LND_WIDGET_BAR,
   LND_WIDGET_SEGMENTS,
+  LND_WIDGET_LAMP,
 } lnd_widget_type_t;
 
 typedef enum {
@@ -175,6 +183,15 @@ typedef struct {
 } lnd_segments_t;
 
 typedef struct {
+  bool has_above, has_below;   // which of the conditions are set (neither: above 0.5)
+  float above, below;          // lit while value >= above, or value <= below
+  uint8_t off_opa;             // unlit: 0..255 of the lit look (0 - hidden)
+  uint8_t radius, border_w;    // the box of a text lamp
+  bool flash;                  // lit, it blinks
+  char image[LND_MEDIA_NAME_LEN];  // a .bin of the media partition; empty - the text on a box
+} lnd_lamp_t;
+
+typedef struct {
   lnd_widget_type_t type;
   int16_t x, y;
   uint16_t w, h;     // dial: w is the diameter; value: w is the text width
@@ -193,15 +210,19 @@ typedef struct {
     lnd_dial_t dial;
     lnd_bar_t bar;
     lnd_segments_t seg;
+    lnd_lamp_t lamp;
   };
 } lnd_widget_t;
 
 typedef struct {
   uint32_t bg_color;
-  // A picture of the media partition (.bin) drawn at the top-left corner under everything; empty - none.
-  // Drawn as it is (not scaled): make it the size of the screen. Being static and unmasked it is cheap to
-  // redraw, so it can carry the scales of the dials ("draw_scale": false) instead of the dials drawing them.
+  // A picture of the media partition (.bin) drawn under everything; empty - none. Drawn as it is (not
+  // scaled) with its top-left corner at bg_x, bg_y (default 0, 0): the size of the screen, or smaller and
+  // placed, the rest of the screen in bg_color (a smaller file in the media partition). Being static and
+  // unmasked it is cheap to redraw, so it can carry the scales of the dials ("draw_scale": false) instead of
+  // the dials drawing them.
   char bg_image[LND_MEDIA_NAME_LEN];
+  int16_t bg_x, bg_y;
   uint8_t widget_count;
   lnd_widget_t widgets[LND_LAYOUT_MAX_WIDGETS];
 } lnd_screen_t;
@@ -225,11 +246,13 @@ void lnd_layout_init(void);
 void lnd_layout_copy(lnd_layout_t *out);
 
 // What a layout is refused for (lnd_layout_check). Texts and numbers have no background of their
-// own: over a dial the disc, the scale and the picture under them would be redrawn with every number.
+// own: over a dial the disc, the scale and the picture under them would be redrawn with every number
+// (not over a dial with "draw_scale": false - it has none of those).
 typedef enum {
   LND_LAYOUT_OK = 0,
   LND_LAYOUT_TOO_MANY,       // more than LND_LAYOUT_MAX_LIVE live widgets on a screen
   LND_LAYOUT_TOO_MANY_DIALS, // more than LND_LAYOUT_MAX_DIALS dials on a screen
+  LND_LAYOUT_TOO_MANY_LAMPS, // more than LND_LAYOUT_MAX_LAMPS lamps on a screen
   LND_LAYOUT_LABEL_OVER_DIAL // a value or text widget overlaps a dial
 } lnd_layout_problem_t;
 

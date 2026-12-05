@@ -22,4 +22,18 @@
     "der\":\"intel\",\"signed\":false,\"factor\":0.001,\"offset\":0,\"timeout\":2000},{\"signal\":\"afr\",\"id\":\"0x207\",\"" \
     "ext\":false,\"start\":0,\"len\":16,\"order\":\"intel\",\"signed\":false,\"factor\":0.00147,\"offset\":0,\"timeout\":2" \
     "000},{\"signal\":\"fuel_press\",\"id\":\"0x207\",\"ext\":false,\"start\":32,\"len\":16,\"order\":\"intel\",\"signed\":fa" \
-    "lse,\"factor\":0.0333,\"offset\":0,\"timeout\":2000}]}"
+    "lse,\"factor\":0.0333,\"offset\":0,\"timeout\":2000},{\"signal\":\"cel\",\"id\":\"0x200\",\"ext\":false,\"start\":35,\"" \
+    "len\":1,\"order\":\"intel\",\"signed\":false,\"factor\":1,\"offset\":0,\"timeout\":2000},{\"signal\":\"rev_limit\",\"i" \
+    "d\":\"0x200\",\"ext\":false,\"start\":32,\"len\":1,\"order\":\"intel\",\"signed\":false,\"factor\":1,\"offset\":0,\"time" \
+    "out\":2000},{\"signal\":\"fan\",\"id\":\"0x200\",\"ext\":false,\"start\":38,\"len\":1,\"order\":\"intel\",\"signed\":fals" \
+    "e,\"factor\":1,\"offset\":0,\"timeout\":2000},{\"signal\":\"gear\",\"id\":\"0x200\",\"ext\":false,\"start\":40,\"len\":8" \
+    ",\"order\":\"intel\",\"signed\":false,\"factor\":1,\"offset\":0,\"timeout\":2000},{\"signal\":\"trip\",\"id\":\"0x200\"," \
+    "\"ext\":false,\"start\":48,\"len\":16,\"order\":\"intel\",\"signed\":false,\"factor\":0.1,\"offset\":0,\"timeout\":200" \
+    "0},{\"signal\":\"timing\",\"id\":\"0x201\",\"ext\":false,\"start\":16,\"len\":16,\"order\":\"intel\",\"signed\":true,\"fa" \
+    "ctor\":0.02,\"offset\":0,\"timeout\":2000},{\"signal\":\"inj_duty\",\"id\":\"0x201\",\"ext\":false,\"start\":32,\"len\"" \
+    ":8,\"order\":\"intel\",\"signed\":false,\"factor\":0.5,\"offset\":0,\"timeout\":2000},{\"signal\":\"tps\",\"id\":\"0x20" \
+    "2\",\"ext\":false,\"start\":16,\"len\":16,\"order\":\"intel\",\"signed\":true,\"factor\":0.01,\"offset\":0,\"timeout\":" \
+    "2000},{\"signal\":\"knock\",\"id\":\"0x205\",\"ext\":false,\"start\":48,\"len\":16,\"order\":\"intel\",\"signed\":false," \
+    "\"factor\":1,\"offset\":0,\"timeout\":2000},{\"signal\":\"stft\",\"id\":\"0x206\",\"ext\":false,\"start\":32,\"len\":16," \
+    "\"order\":\"intel\",\"signed\":true,\"factor\":0.01,\"offset\":0,\"timeout\":2000},{\"signal\":\"egt\",\"id\":\"0x209\"," \
+    "\"ext\":false,\"start\":0,\"len\":8,\"order\":\"intel\",\"signed\":false,\"factor\":5,\"offset\":0,\"timeout\":2000}]}"

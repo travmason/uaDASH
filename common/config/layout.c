@@ -1,4 +1,5 @@
 #include "layout.h"
+#include "esp_heap_caps.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +20,9 @@
 
 static const char *TAG = "layout";
 
-static lnd_layout_t s_layout;
+// The current layout: ~100 KB, kept in PSRAM (allocated by lnd_layout_init) rather than as a static in the
+// internal RAM the S3 boards are short of.
+static lnd_layout_t *s_layout;
 static uint32_t s_generation;
 static SemaphoreHandle_t s_mutex;
 
@@ -257,12 +260,29 @@ static void parse_segments(const cJSON *j, lnd_widget_t *w)
   get_float(j, "flash_above", &s->flash_above);
 }
 
+static void parse_lamp(const cJSON *j, lnd_widget_t *w)
+{
+  lnd_lamp_t *l = &w->lamp;
+  l->has_above |= cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(j, "above"));
+  l->has_below |= cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(j, "below"));
+  get_float(j, "above", &l->above);
+  get_float(j, "below", &l->below);
+  get_u8(j, "off_opa", 0, 255, &l->off_opa);
+  get_u8(j, "radius", 0, 100, &l->radius);
+  get_u8(j, "border_w", 0, 20, &l->border_w);
+  get_bool(j, "flash", &l->flash);
+  get_str(j, "image", l->image, sizeof(l->image));
+}
+
 static void set_font(char dst[LND_FONT_NAME_LEN], const char *name)
 {
   strlcpy(dst, name, LND_FONT_NAME_LEN);
 }
 
-static bool parse_widget(const cJSON *j, lnd_widget_t *w)
+static void parse_widget_keys(const cJSON *j, lnd_widget_t *w);
+
+// A widget: the defaults of its type, then the layout's "defaults" for the type (if any), then its own keys.
+static bool parse_widget(const cJSON *j, const cJSON *layout_defaults, lnd_widget_t *w)
 {
   memset(w, 0, sizeof(*w));
   const cJSON *type = cJSON_GetObjectItemCaseSensitive(j, "type");
@@ -273,6 +293,7 @@ static bool parse_widget(const cJSON *j, lnd_widget_t *w)
   static const char *const names[] = {
       [LND_WIDGET_TILE] = "tile",   [LND_WIDGET_DIAL] = "dial", [LND_WIDGET_VALUE] = "value",
       [LND_WIDGET_TEXT] = "text",   [LND_WIDGET_BAR] = "bar",   [LND_WIDGET_SEGMENTS] = "segments",
+      [LND_WIDGET_LAMP] = "lamp",
   };
   int t = -1;
   for (int i = 0; i < (int)(sizeof(names) / sizeof(names[0])); i++)
@@ -380,13 +401,40 @@ static bool parse_widget(const cJSON *j, lnd_widget_t *w)
     w->seg.radius = 3;
     w->seg.off_color = 0x2A2A2A;
     break;
+  case LND_WIDGET_LAMP:
+    w->w = 64;
+    w->h = 48;
+    w->color = AMBER;
+    w->bg_color = 0x000000;
+    set_font(w->font, "20");
+    w->lamp.off_opa = 30;
+    w->lamp.radius = 6;
+    w->lamp.above = 0.5f;
+    break;
   }
 
+  const cJSON *d = cJSON_GetObjectItemCaseSensitive(layout_defaults, names[t]);
+  if (cJSON_IsObject(d))
+  {
+    parse_widget_keys(d, w);
+  }
+  parse_widget_keys(j, w);
+  if (w->type == LND_WIDGET_LAMP && !w->lamp.has_above && !w->lamp.has_below)
+  {
+    w->lamp.has_above = true;  // an on/off signal: lit at 1
+    w->lamp.above = 0.5f;
+  }
+  return true;
+}
+
+// The keys of a widget object (or of a "defaults" entry): only the ones present change w.
+static void parse_widget_keys(const cJSON *j, lnd_widget_t *w)
+{
   int v;
-  v = 0;
+  v = w->x;
   get_int(j, "x", -2000, 2000, &v);
   w->x = (int16_t)v;
-  v = 0;
+  v = w->y;
   get_int(j, "y", -2000, 2000, &v);
   w->y = (int16_t)v;
   v = w->w;
@@ -431,10 +479,12 @@ static bool parse_widget(const cJSON *j, lnd_widget_t *w)
   case LND_WIDGET_SEGMENTS:
     parse_segments(j, w);
     break;
+  case LND_WIDGET_LAMP:
+    parse_lamp(j, w);
+    break;
   default:
     break;
   }
-  return true;
 }
 
 // ------------------------------------------------------------------
@@ -465,6 +515,7 @@ static bool parse(const char *json, lnd_layout_t *l)
     }
   }
 
+  const cJSON *defaults = cJSON_GetObjectItemCaseSensitive(root, "defaults");  // optional, by widget type
   const cJSON *screens = cJSON_GetObjectItemCaseSensitive(root, "screens");
   cJSON_ArrayForEach(it, screens)
   {
@@ -476,6 +527,8 @@ static bool parse(const char *json, lnd_layout_t *l)
     s->bg_color = 0x000000;
     get_color(it, "bg_color", &s->bg_color);
     get_str(it, "bg_image", s->bg_image, sizeof(s->bg_image));
+    get_i16(it, "bg_x", -2000, 2000, &s->bg_x);
+    get_i16(it, "bg_y", -2000, 2000, &s->bg_y);
     const cJSON *wj;
     cJSON_ArrayForEach(wj, cJSON_GetObjectItemCaseSensitive(it, "widgets"))
     {
@@ -484,7 +537,7 @@ static bool parse(const char *json, lnd_layout_t *l)
         break;
       }
       lnd_widget_t *w = &s->widgets[s->widget_count];
-      if (!parse_widget(wj, w))
+      if (!parse_widget(wj, defaults, w))
       {
         continue;
       }
@@ -552,7 +605,7 @@ static esp_err_t nvs_save_json(const char *json)
 static void set_current(const lnd_layout_t *l)
 {
   xSemaphoreTake(s_mutex, portMAX_DELAY);
-  s_layout = *l;
+  *s_layout = *l;
   s_generation++;
   xSemaphoreGive(s_mutex);
 }
@@ -561,6 +614,8 @@ void lnd_layout_init(void)
 {
   s_mutex = xSemaphoreCreateMutex();
   configASSERT(s_mutex != NULL);
+  s_layout = heap_caps_calloc(1, sizeof(*s_layout), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  configASSERT(s_layout != NULL);
 
   lnd_layout_t *tmp = malloc(sizeof(*tmp));
   configASSERT(tmp != NULL);
@@ -588,7 +643,7 @@ void lnd_layout_init(void)
 void lnd_layout_copy(lnd_layout_t *out)
 {
   xSemaphoreTake(s_mutex, portMAX_DELAY);
-  *out = s_layout;
+  *out = *s_layout;
   xSemaphoreGive(s_mutex);
 }
 
@@ -633,12 +688,13 @@ lnd_layout_problem_t lnd_layout_check(const lnd_layout_t *l, int *screen, int *w
   for (int si = 0; si < l->count; si++)
   {
     const lnd_screen_t *s = &l->screens[si];
-    int live = 0, dials = 0;
+    int live = 0, dials = 0, lamps = 0;
     for (int i = 0; i < s->widget_count; i++)
     {
       const lnd_widget_t *w = &s->widgets[i];
-      live += w->type != LND_WIDGET_TEXT;
+      live += w->type != LND_WIDGET_TEXT && w->type != LND_WIDGET_LAMP;
       dials += w->type == LND_WIDGET_DIAL;
+      lamps += w->type == LND_WIDGET_LAMP;
       lnd_layout_problem_t p = LND_LAYOUT_OK;
       if (live > LND_LAYOUT_MAX_LIVE)
       {
@@ -648,11 +704,16 @@ lnd_layout_problem_t lnd_layout_check(const lnd_layout_t *l, int *screen, int *w
       {
         p = LND_LAYOUT_TOO_MANY_DIALS;
       }
+      else if (lamps > LND_LAYOUT_MAX_LAMPS)
+      {
+        p = LND_LAYOUT_TOO_MANY_LAMPS;
+      }
       else if (w->type == LND_WIDGET_VALUE || w->type == LND_WIDGET_TEXT)
       {
         for (int k = 0; k < s->widget_count; k++)
         {
-          if (s->widgets[k].type == LND_WIDGET_DIAL && label_touches_dial(w, &s->widgets[k]))
+          // a dial that leaves its scale to the screen's picture has no disc or scale to redraw under a number
+          if (s->widgets[k].type == LND_WIDGET_DIAL && s->widgets[k].dial.draw_scale && label_touches_dial(w, &s->widgets[k]))
           {
             p = LND_LAYOUT_LABEL_OVER_DIAL;
             break;

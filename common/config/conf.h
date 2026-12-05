@@ -165,11 +165,14 @@
 #define LND_TOAST_MS 3000
 // Layout limits (common/config/layout.h)
 #define LND_UI_MAX_SCREENS 8
-#define LND_LAYOUT_MAX_WIDGETS 24
+#define LND_LAYOUT_MAX_WIDGETS 32
 // Widgets that change (everything but static text) on one screen, and dials: more than this does not
 // keep the frame rate comfortable (README, "Производительность"); the layout is refused above it.
 #define LND_LAYOUT_MAX_LIVE 14
 #define LND_LAYOUT_MAX_DIALS 2
+// Lamps (telltales) do not count as live widgets: they change seldom and are small to redraw. They have a
+// limit of their own.
+#define LND_LAYOUT_MAX_LAMPS 14
 // The layout, the settings and the CAN table are one JSON blob each in NVS.
 #define LND_CONFIG_NVS_NAMESPACE "lnd_cfg"
 #define LND_LAYOUT_NVS_KEY "layout"
@@ -180,7 +183,7 @@
 #define LND_CAN_MAP_NVS_KEY "can_map"
 #define LND_BENCH_CMDS_NVS_KEY "bench_cmds"
 #define LND_BENCH_CMDS_JSON_MAX 8192
-#define LND_CAN_MAP_JSON_MAX 4096
+#define LND_CAN_MAP_JSON_MAX 8192
 
 // FPS / frame-time overlay. Set at build time: idf.py -D NDASH_UI_SHOW_FPS=0 build
 // (1 by default; tools/build_release.py passes 0).

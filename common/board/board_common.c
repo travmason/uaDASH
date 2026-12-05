@@ -7,6 +7,54 @@
 
 static int s_btn_pin = LND_BTN_BOOT_PIN;
 
+#ifdef LND_LAMP_INPUTS
+static const lnd_lamp_input_t s_lamps[] = LND_LAMP_INPUTS;
+#define LAMP_COUNT ((int)(sizeof(s_lamps) / sizeof(s_lamps[0])))
+#else
+static const lnd_lamp_input_t s_lamps[1] = {{GPIO_NUM_NC, ""}};
+#define LAMP_COUNT 0
+#endif
+
+int lnd_board_lamp_input_count(void)
+{
+  return LAMP_COUNT;
+}
+
+const char *lnd_board_lamp_input_signal(int i)
+{
+  return i >= 0 && i < LAMP_COUNT ? s_lamps[i].signal : "";
+}
+
+bool lnd_board_lamp_input_on(int i)
+{
+  return i >= 0 && i < LAMP_COUNT && gpio_get_level(s_lamps[i].gpio) == 0;  // optocoupler: low = lamp on
+}
+
+void lnd_board_lamp_inputs_init(void)
+{
+  for (int i = 0; i < LAMP_COUNT; i++)
+  {
+    const gpio_config_t io = {
+        .pin_bit_mask = 1ULL << s_lamps[i].gpio,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+    };
+    gpio_config(&io);
+  }
+}
+
+bool lnd_board_lamp_input_pin(int gpio)
+{
+  for (int i = 0; i < LAMP_COUNT; i++)
+  {
+    if (s_lamps[i].gpio == gpio)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 void lnd_board_backlight_set_pct(int pct)
 {
   if (pct < 0)
