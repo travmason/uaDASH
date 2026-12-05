@@ -79,14 +79,24 @@ const LvBin = (() => {
     }
 
     // An image file (PNG/JPG/WebP...) -> .bin; bigger ones are scaled down to 480 px.
-    async function fromImageFile(file) {
+    // screen = {w, h}: a screen background instead - scaled to fill exactly w x h (centred, the overflow cut
+    // off) and made opaque (RGB565), since the dash draws it as it is under everything.
+    async function fromImageFile(file, screen) {
         const bmp = await createImageBitmap(file);
-        const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
-        const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+        let w, h, dx = 0, dy = 0, dw, dh;
+        if (screen) {
+            w = screen.w; h = screen.h;
+            const k = Math.max(w / bmp.width, h / bmp.height);
+            dw = bmp.width * k; dh = bmp.height * k; dx = (w - dw) / 2; dy = (h - dh) / 2;
+        } else {
+            const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+            w = dw = Math.max(1, Math.round(bmp.width * k)); h = dh = Math.max(1, Math.round(bmp.height * k));
+        }
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(bmp, 0, 0, w, h);
+        if (screen) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); }
+        ctx.drawImage(bmp, dx, dy, dw, dh);
         bmp.close();
         return encode(ctx.getImageData(0, 0, w, h));
     }

@@ -103,4 +103,16 @@ if(NOT NDASH_PACK_RESULT EQUAL 0)
 endif()
 spiffs_create_partition_image(www ${NDASH_WWW_PACKED} FLASH_IN_PROJECT)
 # Pictures (dial backgrounds): flashed with the firmware, so `idf.py flash` brings back the built-in ones.
-spiffs_create_partition_image(media ./media FLASH_IN_PROJECT)
+# The ESP32-P4 board adds media_p4/ (the background picture of its 1600x720 cluster screen, made by
+# tools/mk_p4_background.py): the S3 boards do not need its 2.3 MB. The two are merged into the build
+# directory at configure time, and again whenever a file of either changes.
+if(IDF_TARGET STREQUAL "esp32p4")
+    file(GLOB NDASH_MEDIA_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/media/* ${CMAKE_CURRENT_SOURCE_DIR}/media_p4/*)
+    set(NDASH_MEDIA_DIR ${CMAKE_BINARY_DIR}/media_staged)
+    file(REMOVE_RECURSE ${NDASH_MEDIA_DIR})
+    file(COPY ${NDASH_MEDIA_FILES} DESTINATION ${NDASH_MEDIA_DIR})
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NDASH_MEDIA_FILES})
+else()
+    set(NDASH_MEDIA_DIR ${CMAKE_CURRENT_SOURCE_DIR}/media)
+endif()
+spiffs_create_partition_image(media ${NDASH_MEDIA_DIR} FLASH_IN_PROJECT)

@@ -72,6 +72,14 @@ python tools\build_release.py
 `%USERPROFILE%\AppData\Local\Arduino15\packages\esp32\tools\esptool_py\<версия>\esptool.exe` (настоящий автономный
 бинарник; `esptool.exe`, который ставит pip в окружение ESP-IDF, без этого окружения не работает).
 
+## mk_default_layout.py, mk_p4_background.py
+
+`mk_default_layout.py` генерирует `common/config/layout_default.h`: встроенные раскладки 800×480 (платы S3) и 1600×720
+(плата ESP32-P4), с проверкой ограничений прошивки (живые виджеты, циферблаты, ключи JSON, длина подписей).
+`mk_p4_background.py` делает `media_p4/p4_cluster.bin` - картинку фона экрана Cluster платы P4 - из рисунка приборки
+проекта p4_production_test (`art/p4_cluster_source.png`): лампы приглушены, подписи средней колонки убраны. Нужен Pillow.
+Файлы `media_p4/` попадают в раздел media только сборки для P4.
+
 ## webtest/
 
 Мок-сервер платы для отладки веб-интерфейса в обычном браузере без железа - см. [webtest/README.md](webtest/README.md).
