@@ -7,6 +7,7 @@ changing the design:   python tools/mk_default_layout.py
 
 The limits of the firmware are checked here as well (14 live widgets and 2 dials on a screen, 16 signals).
 """
+import copy
 import json
 import os
 import re
@@ -401,11 +402,49 @@ FW_DEFAULTS = {
 
 def strip_defaults(doc):
     # (signal fields stay: the layout editor reads min / max / decimals / unit of every signal)
+    lay = doc.get("defaults", {})
     for sc in doc["screens"]:
         for x in sc["widgets"]:
             for k, v in FW_DEFAULTS.get(x["type"], {}).items():
-                if x.get(k) == v:
+                if x.get(k) == v and k not in lay.get(x["type"], {}):
                     del x[k]
+    return doc
+
+
+# Keys that say what a widget is and where, not how it looks: never a layout default.
+OWN_KEYS = {"type", "x", "y", "signal", "text", "unit", "above", "below", "image", "div", "decimals", "round"}
+
+
+def factor_defaults(doc):
+    """The layout's own defaults ("defaults": {type: {key: value}}, layout.c parse_widget): for each widget type
+    the most common value of every style key that all the widgets of that type set, when two or more share it;
+    the widgets then leave those values out. Only keys every widget sets: a widget that left a key out relies on
+    the firmware's default, which a layout default would change under it."""
+    ws = [x for sc in doc["screens"] for x in sc["widgets"]]
+    defs = {}
+    for t in sorted({x["type"] for x in ws}):
+        group = [x for x in ws if x["type"] == t]
+        if len(group) < 3:
+            continue
+        d = {}
+        for k in sorted(set.intersection(*(set(x) for x in group)) - OWN_KEYS):
+            vals = [json.dumps(x[k]) for x in group]
+            best = max(sorted(set(vals)), key=vals.count)
+            if vals.count(best) >= 2:
+                d[k] = json.loads(best)
+        if d:
+            defs[t] = d
+    before = copy.deepcopy(ws)
+    for x in ws:
+        for k, v in defs.get(x["type"], {}).items():
+            if x.get(k) == v:
+                del x[k]
+    # every widget still comes out the same: its own keys, else the layout's defaults; nothing new from them
+    for a, b in zip(before, ws):
+        d = defs.get(a["type"], {})
+        assert {k: b.get(k, d.get(k)) for k in set(a) | set(b) | set(d)} == {k: a.get(k) for k in set(a) | set(b) | set(d)}, a
+    if defs:
+        doc["defaults"] = defs
     return doc
 
 
@@ -475,12 +514,131 @@ def screens_miata():
     return s
 
 
+# ---- the other Miata presets: three looks of famous clusters, each with the race logger and Tune ----------------
+M_GREEN = MG.hexc(MG.GREEN)
+Y_PANEL, Y_EDGE, Y_ACC = MG.hexc(MG.YT_PANEL), MG.hexc(MG.YT_EDGE), "#f6c300"
+
+
+def shift_lights(x, y, w, h, count, gap):
+    """Round lamps from 4800 rpm, green, amber from SHIFT_RPM, red from REDLINE; all flash at the limiter."""
+    return dict(type="segments", x=x, y=y, w=w, h=h, signal="rpm", count=count, gap=gap, radius=h // 2, start=4800,
+                end=MG.REDLINE, color=M_GREEN, off_color=M_OFF, zone_color=True, flash_above=MG.REDLINE)
+
+
+def y_tile(x, y, w, h, signal, font="michroma_36", **extra):
+    t = dict(type="tile", x=x, y=y, w=w, h=h, signal=signal, font=font, color=M_WHITE, bg_color=Y_PANEL, border_w=1,
+             border_color=Y_EDGE, radius=0, title_font="jura_24", unit_font="jura_24", title_color=M_DIM,
+             unit_color=M_DIM, zone_color=True, zone_bg=True)
+    t.update(extra)
+    return t
+
+
+def screen_yellow():
+    """The Italian supercar cluster: the yellow rev counter in the middle (media_p4/miata_yellow.bin, only as big as
+    the tach), the shift lights over it, two panels of readouts beside it."""
+    cx, cy = MG.YT_C
+    r = MG.YT_R
+    gx, gy, gw, gh = MG.YT_GEAR
+    w = [shift_lights(610, 8, 380, 22, 15, 5),
+         dict(type="dial", x=cx - r, y=cy - r, w=2 * r, signal="rpm", draw_scale=False, angle=MG.YT_SWEEP,
+              rotation=MG.YT_START, needle_image="", needle_color=MG.hexc(MG.YT_RED), needle_width=12,
+              needle_start=MG.YT_HUB + 2, needle_margin=22, show_hub=False, center_value=False),
+         dict(type="value", x=gx, y=gy + 6, w=gw, signal="gear", font="orbitron_96", color=M_WHITE),
+         # the left panel: speed, fuel, water
+         y_tile(40, 176, 410, 300, "speed", font="speed160", value_dy=46, text="SPEED"),
+         y_tile(40, 488, 200, 152, "fuel_level", font="orbitron_56", value_dy=22),
+         y_tile(250, 488, 200, 152, "coolant", font="orbitron_56", value_dy=22, text="WATER")]
+    # the right panel: a list, the name on the left and the number on the right
+    for i, (sig, ex) in enumerate([("oil_press", dict(text="OIL", **BAR_UNIT)), ("oil_temp", dict(text="OIL")),
+                                   ("afr", {}), ("vbat", dict(text="BATT")), ("iat", {})]):
+        w.append(y_tile(1140, 176 + 76 * i, 424, 74, sig, align="right", value_dx=-64, value_dy=12, unit_dy=-12,
+                        title_dy=-12, **ex))
+    w += [m_text(1196, 588, "ROAD", "jura_36", Y_ACC), m_text(1316, 588, "TRACK", "jura_36", "#4f5a66"),
+          m_text(1452, 588, "TUNE", "jura_36", "#4f5a66")]
+    for x, sig, img, ex in [(160, "brake_sw", "tt_brake", {}), (230, "high_beam", "tt_high_beam", {}),
+                            (300, "headlights", "tt_low_beam", {}), (380, "turn_l", "tt_turn_l", {}),
+                            (1156, "turn_r", "tt_turn_r", {}), (1236, "cel", "tt_cel", {}),
+                            (1306, "oil_press", "tt_oil", dict(below=70)), (1376, "vbat", "tt_charge", dict(below=12))]:
+        w.append(m_lamp(x, 108, sig, img, **ex))
+    bx, by, _, _ = MG.YT_BOX
+    return dict(bg_color="#000000", bg_image="miata_yellow.bin", bg_x=bx, bg_y=by, widgets=w)
+
+
+def screen_ring():
+    """The Japanese V10 supercar cluster: one metal ring (media_p4/miata_ring.bin, only as big as the ring) around
+    the rev counter, a short needle of light, the gear huge in the middle; everything else thin, off to the sides."""
+    cx, cy = MG.RG_C
+    ri = MG.RG_RI
+    w = [dict(type="dial", x=cx - ri, y=cy - ri, w=2 * ri, signal="rpm", draw_scale=False, angle=MG.RG_SWEEP,
+              rotation=MG.RG_START, needle_image="", needle_color=MG.hexc(MG.RG_LIGHT), needle_width=8,
+              needle_start=ri - 100, needle_margin=6, show_hub=False, center_value=False),
+         dict(type="value", x=cx - 120, y=cy - 122, w=240, signal="gear", font="speed160", color=M_WHITE),
+         dict(type="value", x=cx - 100, y=cy + 96, w=200, signal="speed", font="orbitron_56", color=M_WHITE)]
+    rows = [(180, [("WATER  °C", "coolant", {}, True), ("OIL TEMP  °C", "oil_temp", {}, True),
+                   ("OIL PRESS  bar", "oil_press", BAR_UNIT, True)]),
+            (1180, [("FUEL  %", "fuel_level", {}, True), ("AFR", "afr", {}, False), ("BATTERY  V", "vbat", {}, True)])]
+    for x, col in rows:
+        for i, (lbl, sig, ex, bar) in enumerate(col):
+            y = 200 + 130 * i
+            w.append(m_text(x, y, lbl))
+            w.append(dict(type="value", x=x, y=y + 30, w=240, signal=sig, font="orbitron_56", color=M_WHITE,
+                          zone_color=True, **ex))
+            if bar:
+                w.append(dict(type="bar", x=x, y=y + 106, w=240, h=4, signal=sig, color=M_WHITE, bg_color="#20262d",
+                              bg_opa=255, border_w=0, radius=0, zone_color=True))
+    for x, y, sig, img, ex in [(400, 112, "turn_l", "tt_turn_l", {}), (1136, 112, "turn_r", "tt_turn_r", {}),
+                               (180, 600, "headlights", "tt_low_beam", {}), (252, 600, "high_beam", "tt_high_beam", {}),
+                               (324, 600, "brake_sw", "tt_brake", {}), (1180, 600, "cel", "tt_cel", {}),
+                               (1252, 600, "oil_press", "tt_oil", dict(below=70)),
+                               (1324, 600, "vbat", "tt_charge", dict(below=12))]:
+        w.append(m_lamp(x, y, sig, img, **ex))
+    bx, by, _, _ = MG.RG_BOX
+    return dict(bg_color="#000000", bg_image="miata_ring.bin", bg_x=bx, bg_y=by, widgets=w)
+
+
+def screen_race():
+    """The motorsport data logger: shift lights, the rpm bar, the gear as big as it gets, tiles that take the colour
+    of their zone, the mixture, and an alarm box: one text lamp per alarm stacked in it (unlit ones hidden), so it
+    shows what is wrong in words, the most serious on top."""
+    w = [shift_lights(470, 22, 660, 34, 16, 12),
+         dict(type="bar", x=240, y=78, w=1120, h=46, signal="rpm", color=M_GREEN, bg_color=M_PANEL, bg_opa=255,
+              border_w=1, border_color=M_EDGE, radius=4, zone_color=True, mark_step=1000, mark_div=1000,
+              mark_font="jura_24", mark_color=M_DIM, mark_gap=4),
+         m_tile_plain(640, 176, 320, 380, "gear", font="speed160", value_dy=48, show_unit=False, border_w=1,
+                      border_color=M_EDGE, bg_color="#05080b"),
+         dict(type="value", x=670, y=410, w=180, signal="speed", font="orbitron_56", color=M_WHITE),
+         m_text(852, 440, "km/h")]
+    for i, (sig, ex) in enumerate([("oil_press", dict(text="OIL", **BAR_UNIT)), ("oil_temp", {}), ("coolant", {}),
+                                   ("iat", {}), ("vbat", {}), ("fuel_press", dict(text="FUEL", **BAR_UNIT))]):
+        w.append(m_tile_plain(40 + 292 * (i % 2), 176 + 130 * (i // 2), 280, 118, sig, font="orbitron_56", **ex))
+    w += [m_tile_plain(1000, 176, 560, 196, "afr", font="orbitron_96", value_dy=30),
+          dict(type="bar", x=1000, y=384, w=560, h=28, signal="afr", color=M_WHITE, bg_color=M_PANEL, bg_opa=255,
+               border_w=0, radius=4, zone_color=True, mark_step=2, mark_font="jura_24", mark_color=M_DIM, mark_gap=4),
+          m_tile_plain(1000, 456, 274, 118, "fuel_level", font="orbitron_56"),
+          m_tile_plain(1286, 456, 274, 118, "map", font="orbitron_56"),
+          m_text(232, 616, "NO ALARMS", "jura_36", "#1f6b3a")]
+    for sig, txt, col, ex in [("cel", "CHECK ENGINE", M_AMBER, {}), ("fuel_level", "FUEL LOW", M_AMBER, dict(below=10)),
+                              ("vbat", "BATTERY LOW", M_RED, dict(below=12)),
+                              ("coolant", "COOLANT HOT", M_RED, dict(above=105)),
+                              ("oil_temp", "OIL TEMP HIGH", M_RED, dict(above=130)),
+                              ("oil_press", "OIL PRESSURE LOW", M_RED, dict(below=100))]:
+        w.append(dict(type="lamp", x=40, y=588, w=572, h=96, signal=sig, text=txt, font="jura_36", color=col,
+                      bg_color="#160d00", border_w=2, radius=8, off_opa=0, flash=True, **ex))
+    for x, sig, img in [(650, "turn_l", "tt_turn_l"), (722, "headlights", "tt_low_beam"),
+                        (794, "high_beam", "tt_high_beam"), (886, "turn_r", "tt_turn_r")]:
+        w.append(m_lamp(x, 608, sig, img))
+    w += [m_lamp(1000, 596, "brake_sw", "tt_brake", w=176, h=80),
+          m_lamp(1192, 596, "fan", None, "FAN", w=176, h=80, color=M_BLUE),
+          m_lamp(1384, 596, "rev_limit", None, "LIMIT", w=176, h=80, flash=True)]
+    return dict(bg_color=M_BG, widgets=w)
+
+
 LAYOUT_C = os.path.join(ROOT, "common", "config", "layout.c")
 
 
 def check(doc, scr_w=800, scr_h=480):
     # every key must be one the firmware reads (layout.c), or it is silently ignored there
-    known = set(re.findall(r'"([a-z_0-9]+)"', open(LAYOUT_C, encoding="utf-8").read())) | {"version", "signals", "screens", "widgets", "zones"}
+    known = set(re.findall(r'"([a-z_0-9]+)"', open(LAYOUT_C, encoding="utf-8").read())) | {"version", "signals", "screens", "widgets", "zones", "defaults"}
     keys = {k for g in doc["signals"] for k in g} | {k for sc in doc["screens"] for k in sc} | \
         {k for sc in doc["screens"] for x in sc["widgets"] for k in x}
     assert keys <= known, sorted(keys - known)
@@ -551,9 +709,19 @@ def main():
     check(doc)
     wide = {"version": 1, "signals": SIGNALS_WIDE, "screens": screens_wide()}
     check(wide, 1600, 720)
-    miata = strip_defaults({"version": 1, "signals": SIGNALS_MIATA, "screens": screens_miata()})
-    check(miata, 1600, 720)
-    write_presets([("miata_1600x720.json", "Miata (rusEFI, lamps)", miata)])
+    road, track, tune = screens_miata()
+    presets = []
+    for fname, title, scr in [("miata_1600x720.json", "Miata classic: Road, Track, Tune", [road, track, tune]),
+                              ("miata_yellow_1600x720.json", "Miata yellow tach: Yellow, Race, Tune",
+                               [screen_yellow(), screen_race(), tune]),
+                              ("miata_ring_1600x720.json", "Miata ring: Ring, Race, Tune", [screen_ring(), screen_race(), tune]),
+                              ("miata_race_1600x720.json", "Miata race logger: Race, Road, Tune",
+                               [screen_race(), road, tune])]:
+        pdoc = {"version": 1, "signals": SIGNALS_MIATA, "screens": copy.deepcopy(scr)}
+        print(fname)
+        check(pdoc, 1600, 720)
+        presets.append((fname, title, strip_defaults(factor_defaults(pdoc))))
+    write_presets(presets)
     comment = """#pragma once
 
 // The layout used until a saved one exists (and after "reset to built-in"). Generated by tools/mk_default_layout.py:

@@ -263,15 +263,10 @@ static void parse_segments(const cJSON *j, lnd_widget_t *w)
 static void parse_lamp(const cJSON *j, lnd_widget_t *w)
 {
   lnd_lamp_t *l = &w->lamp;
-  l->has_above = cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(j, "above"));
-  l->has_below = cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(j, "below"));
+  l->has_above |= cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(j, "above"));
+  l->has_below |= cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(j, "below"));
   get_float(j, "above", &l->above);
   get_float(j, "below", &l->below);
-  if (!l->has_above && !l->has_below)
-  {
-    l->has_above = true;  // an on/off signal: lit at 1
-    l->above = 0.5f;
-  }
   get_u8(j, "off_opa", 0, 255, &l->off_opa);
   get_u8(j, "radius", 0, 100, &l->radius);
   get_u8(j, "border_w", 0, 20, &l->border_w);
@@ -284,7 +279,10 @@ static void set_font(char dst[LND_FONT_NAME_LEN], const char *name)
   strlcpy(dst, name, LND_FONT_NAME_LEN);
 }
 
-static bool parse_widget(const cJSON *j, lnd_widget_t *w)
+static void parse_widget_keys(const cJSON *j, lnd_widget_t *w);
+
+// A widget: the defaults of its type, then the layout's "defaults" for the type (if any), then its own keys.
+static bool parse_widget(const cJSON *j, const cJSON *layout_defaults, lnd_widget_t *w)
 {
   memset(w, 0, sizeof(*w));
   const cJSON *type = cJSON_GetObjectItemCaseSensitive(j, "type");
@@ -415,11 +413,28 @@ static bool parse_widget(const cJSON *j, lnd_widget_t *w)
     break;
   }
 
+  const cJSON *d = cJSON_GetObjectItemCaseSensitive(layout_defaults, names[t]);
+  if (cJSON_IsObject(d))
+  {
+    parse_widget_keys(d, w);
+  }
+  parse_widget_keys(j, w);
+  if (w->type == LND_WIDGET_LAMP && !w->lamp.has_above && !w->lamp.has_below)
+  {
+    w->lamp.has_above = true;  // an on/off signal: lit at 1
+    w->lamp.above = 0.5f;
+  }
+  return true;
+}
+
+// The keys of a widget object (or of a "defaults" entry): only the ones present change w.
+static void parse_widget_keys(const cJSON *j, lnd_widget_t *w)
+{
   int v;
-  v = 0;
+  v = w->x;
   get_int(j, "x", -2000, 2000, &v);
   w->x = (int16_t)v;
-  v = 0;
+  v = w->y;
   get_int(j, "y", -2000, 2000, &v);
   w->y = (int16_t)v;
   v = w->w;
@@ -470,7 +485,6 @@ static bool parse_widget(const cJSON *j, lnd_widget_t *w)
   default:
     break;
   }
-  return true;
 }
 
 // ------------------------------------------------------------------
@@ -501,6 +515,7 @@ static bool parse(const char *json, lnd_layout_t *l)
     }
   }
 
+  const cJSON *defaults = cJSON_GetObjectItemCaseSensitive(root, "defaults");  // optional, by widget type
   const cJSON *screens = cJSON_GetObjectItemCaseSensitive(root, "screens");
   cJSON_ArrayForEach(it, screens)
   {
@@ -512,6 +527,8 @@ static bool parse(const char *json, lnd_layout_t *l)
     s->bg_color = 0x000000;
     get_color(it, "bg_color", &s->bg_color);
     get_str(it, "bg_image", s->bg_image, sizeof(s->bg_image));
+    get_i16(it, "bg_x", -2000, 2000, &s->bg_x);
+    get_i16(it, "bg_y", -2000, 2000, &s->bg_y);
     const cJSON *wj;
     cJSON_ArrayForEach(wj, cJSON_GetObjectItemCaseSensitive(it, "widgets"))
     {
@@ -520,7 +537,7 @@ static bool parse(const char *json, lnd_layout_t *l)
         break;
       }
       lnd_widget_t *w = &s->widgets[s->widget_count];
-      if (!parse_widget(wj, w))
+      if (!parse_widget(wj, defaults, w))
       {
         continue;
       }

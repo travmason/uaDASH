@@ -1,7 +1,60 @@
 [
  {
   "file": "miata_1600x720.json",
-  "name": "Miata (rusEFI, lamps)",
+  "name": "Miata classic: Road, Track, Tune",
+  "w": 1600,
+  "h": 720,
+  "media": [
+   "miata_road.bin",
+   "tt_brake.bin",
+   "tt_cel.bin",
+   "tt_charge.bin",
+   "tt_coolant.bin",
+   "tt_fuel.bin",
+   "tt_high_beam.bin",
+   "tt_low_beam.bin",
+   "tt_oil.bin",
+   "tt_turn_l.bin",
+   "tt_turn_r.bin"
+  ]
+ },
+ {
+  "file": "miata_yellow_1600x720.json",
+  "name": "Miata yellow tach: Yellow, Race, Tune",
+  "w": 1600,
+  "h": 720,
+  "media": [
+   "miata_yellow.bin",
+   "tt_brake.bin",
+   "tt_cel.bin",
+   "tt_charge.bin",
+   "tt_high_beam.bin",
+   "tt_low_beam.bin",
+   "tt_oil.bin",
+   "tt_turn_l.bin",
+   "tt_turn_r.bin"
+  ]
+ },
+ {
+  "file": "miata_ring_1600x720.json",
+  "name": "Miata ring: Ring, Race, Tune",
+  "w": 1600,
+  "h": 720,
+  "media": [
+   "miata_ring.bin",
+   "tt_brake.bin",
+   "tt_cel.bin",
+   "tt_charge.bin",
+   "tt_high_beam.bin",
+   "tt_low_beam.bin",
+   "tt_oil.bin",
+   "tt_turn_l.bin",
+   "tt_turn_r.bin"
+  ]
+ },
+ {
+  "file": "miata_race_1600x720.json",
+  "name": "Miata race logger: Race, Road, Tune",
   "w": 1600,
   "h": 720,
   "media": [

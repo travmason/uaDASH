@@ -665,7 +665,8 @@ static ui_screen_t *build_screen(const lnd_layout_t *layout, int index)
   lv_obj_set_style_bg_color(u->scr, lv_color_hex(sc->bg_color), 0);
   lv_obj_set_style_bg_opa(u->scr, LV_OPA_COVER, 0);
 
-  // The background picture: drawn as it is at 0,0, under every widget. Unscaled, unrotated and not
+  // The background picture: drawn as it is at bg_x, bg_y (0, 0 by default), under every widget. Unscaled,
+  // unrotated and not
   // clipped to a shape, a redraw of it is a plain copy of the rows needed (cheap, unlike a dial's
   // disc picture, which is masked to the circle).
   if (sc->bg_image[0] != '\0')
@@ -676,7 +677,7 @@ static ui_screen_t *build_screen(const lnd_layout_t *layout, int index)
       lv_obj_t *bg = lv_image_create(u->scr);
       lv_obj_set_clickable(bg, false);
       lv_image_set_src(bg, &u->bg->dsc);
-      lv_obj_set_pos(bg, 0, 0);
+      lv_obj_set_pos(bg, sc->bg_x, sc->bg_y);
     }
     else
     {

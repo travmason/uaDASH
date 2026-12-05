@@ -1,8 +1,17 @@
-# Miata preset — 1600×720 (Olimex ESP32-P4-PC + 10.4" bar panel)
+# Miata presets — 1600×720 (Olimex ESP32-P4-PC + 10.4" bar panel)
 
-A three-screen layout for a rusEFI-run Miata, with the car's own turn, beam and brake lamps wired in through
-optocouplers. It is a **preset**: the built-in layout of the board stays as it is, and this one is loaded from the
-layout editor (Screens → *Preset…* → *Miata (rusEFI, lamps)* → check it → **Apply**).
+Layouts for a rusEFI-run Miata, with the car's own turn, beam and brake lamps wired in through optocouplers. They are
+**presets**: the built-in layout of the board stays as it is, and one of these is loaded from the layout editor
+(Screens → *Preset…* → pick one → check it → **Apply**).
+
+| Preset | Screens | |
+|---|---|---|
+| **Miata classic** | Road · Track · Tune | the NA's twin dials (below) |
+| **Miata yellow tach** | Yellow · Race · Tune | the Italian supercar cluster: a big yellow rev counter between two panels |
+| **Miata ring** | Ring · Race · Tune | the Japanese V10 supercar cluster: one metal ring, a needle of light |
+| **Miata race logger** | Race · Road · Tune | the data-logger dash of club racing, first |
+
+The road looks of the yellow tach and the ring come with the race logger as their track screen; all four have Tune.
 
 <p align="center">
 <img src="img/miata_road.png" width="820" alt="Road"><br>
@@ -12,7 +21,7 @@ layout editor (Screens → *Preset…* → *Miata (rusEFI, lamps)* → check it 
 *Editor previews with sample values (the browser imitates the dash's fonts). AFR is red only because the sample is in
 its red zone.*
 
-## The idea
+## The idea (classic)
 
 - **Road** is the car's cluster, done the way an NA would have it if it had a 10.4" screen: two big dials with chrome
   rings, white numerals, orange-red needles, the tach's amber and red bands — and everything a Miata driver actually
@@ -52,6 +61,37 @@ limiter, fan, brake, turn. 11 live widgets, 9 lamps.
 
 rpm, MAP, AFR, ignition timing, injector duty, TPS, short-term fuel trim, EGT, knock count, intake, coolant, oil
 temperature, fuel pressure, battery — with check engine, limiter and fan on top. 14 live widgets (the limit), 3 lamps.
+
+### 4. Yellow tach
+
+<p align="center"><img src="img/miata_yellow.png" width="820" alt="Yellow tach"></p>
+
+The yellow rev counter in the middle (a needle from the hub, red from 7000), the gear in its window, 15 shift lights
+over it (green, amber from 6300, red from 7000, all flashing at the limiter). Left panel: the speed, fuel and water;
+right panel: oil pressure, oil temperature, AFR, battery, intake as a list, each panel fills red at its limit. The
+lamps sit in rows over the panels. 11 live widgets, 8 lamps.
+
+### 5. Ring
+
+<p align="center"><img src="img/miata_ring.png" width="820" alt="Ring"></p>
+
+One metal ring around the rev counter; the needle is a short amber light riding the scale, the gear is huge in the
+middle, the speed under it. Everything else is thin and quiet at the sides: water, oil temperature, oil pressure on
+the left, fuel, AFR, battery on the right, each with a hairline bar. 14 live widgets, 8 lamps.
+
+### 6. Race (race logger)
+
+<p align="center"><img src="img/miata_race.png" width="820" alt="Race logger"></p>
+
+16 shift lights and a full-width rpm bar, the gear as big as it gets with the speed under it, six tiles (oil
+pressure, oil temperature, water, intake, battery, fuel pressure), the mixture big with a bar, fuel level and MAP.
+The box at the bottom left is the **alarm box**: one text lamp per alarm stacked in the same place, unlit ones hidden,
+so it says what is wrong in words (check engine, fuel low, battery low, coolant hot, oil temp high, oil pressure low —
+the most serious drawn on top); with none lit it reads *NO ALARMS*. Indicators and beams in the middle, brake, fan and
+limiter on the right. 14 live widgets, 13 lamps.
+
+Real data loggers show a lap time and a delta to the best lap; rusEFI does not send them (they need a GPS or a beacon),
+so this screen has the mixture there instead.
 
 ## Signals
 
@@ -99,13 +139,20 @@ pins are in `common/board/board.h` (`LND_LAMP_INPUTS`). Any lamp can be lit from
 
 ## Changing it
 
-- Redline, shift point, speed range, dial geometry, colours: `tools/miata_geometry.py`, then
-  `python tools/mk_miata_assets.py` (the dial face and telltales, needs Pillow and numpy) and
-  `python tools/mk_default_layout.py` (the layout, `www/presets/miata_1600x720.json`). The tach's bands are painted
-  into the face, so after changing `SHIFT_RPM` / `REDLINE` run both.
+- Redline, shift point, speed range, dial geometry, colours: `tools/miata_geometry.py` (`YT_*` for the yellow tach,
+  `RG_*` for the ring), then `python tools/mk_miata_assets.py` (the dial faces and telltales, needs Pillow and numpy)
+  and `python tools/mk_default_layout.py` (the presets, `www/presets/miata_*.json`). The tachs' bands are painted into
+  the faces, so after changing `SHIFT_RPM` / `REDLINE` run both.
 - Warning thresholds (oil 70 kPa, 12 V, 105 °C, 12 % fuel) and the zones of the numbers: in the layout editor (lamp:
   *Lit at or above / at or below*; *Signals* tab for the zones), or in `screens_miata()` / `SIGNALS_MIATA`.
 - Imperial units: MAP follows the pressure units of the Home page; for mph change the factor of `speed` in the CAN
   table (× 0.621) and `SPEED_MAX`, and the `km/h` caption in `mk_miata_assets.py`.
 
-The preset is 13.7 KB of JSON; the dash stores up to 16 KB, so there is room for your own changes.
+## Size
+
+A layout is stored as JSON of up to 16 KB. The presets are 10–12 KB: the generator puts what the widgets of a type
+have in common into the layout's `"defaults"` (`"defaults": {"tile": {"font": "orbitron_56", ...}}`, read by the
+firmware and the editor under each widget's own values), so there is room for your own changes. The pictures of the
+yellow tach and the ring are only as big as the instrument (0.9 and 0.8 MB of the 9.3 MB media partition, against
+2.3 MB for a full screen): the screen places them with `bg_x` / `bg_y` (editor: Screen → *Picture X / Y*) and fills the
+rest with its background colour.

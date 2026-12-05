@@ -44,3 +44,24 @@ BLUE = (47, 123, 255)
 
 def hexc(c):
     return "#%02x%02x%02x" % c
+
+
+# ---- "Yellow tach": the big yellow rev counter in the middle, two panels of readouts beside it -------------
+YT_C = (800, 372)
+YT_R = 290                        # the yellow face
+YT_START, YT_SWEEP = 125, 290     # 0 at about 7 o'clock, 8 at about 5 o'clock
+YT_CUT = 330                      # the black surround: the side panels stay outside it
+YT_BOX = (466, 38, 668, 668)      # the picture (x, y, w, h): only the tach, the rest of the screen is black
+YT_GEAR = (730, 472, 140, 136)    # the gear window (x, y, w, h)
+YT_HUB = 34                       # the hub; the needle starts at its edge
+YT_YELLOW_IN, YT_YELLOW_OUT = (255, 216, 58), (217, 166, 0)
+YT_RED = (208, 2, 27)
+YT_PANEL, YT_EDGE = (11, 15, 20), (42, 48, 56)
+
+# ---- "Ring": one metal ring around a digital rev counter with a light for a needle ---------------------------
+RG_C = (800, 372)
+RG_RO, RG_RI = 300, 258           # outer edge of the ring, edge of the face
+RG_START, RG_SWEEP = 150, 240     # 0 at 8 o'clock, 8 at 4 o'clock
+RG_BOX = (480, 62, 640, 640)      # the picture (x, y, w, h)
+RG_LIGHT = (255, 174, 66)         # the needle of light
+RG_RED = (255, 59, 48)

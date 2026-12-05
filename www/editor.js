@@ -160,7 +160,10 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 const screen = () => doc.screens[cur];
 const widgets = () => screen().widgets;
-const val = (w, k) => (w[k] !== undefined ? w[k] : (DEFAULTS[w.type] || {})[k]);
+// A widget's value: its own, else the layout's default for its type ("defaults": { "tile": {...} }), else the firmware's.
+const layoutDef = (type, k) => (((doc && doc.defaults) || {})[type] || {})[k];
+const typeDef = (type, k) => (layoutDef(type, k) !== undefined ? layoutDef(type, k) : (DEFAULTS[type] || {})[k]);
+const val = (w, k) => (w[k] !== undefined ? w[k] : typeDef(w.type, k));
 const signalDef = (name) => (doc.signals || []).find((s) => s.name === name);
 const typeName = (type) => t('ed_t_' + type);
 const countUse = (name) => doc.screens.reduce((n, sc) => n + sc.widgets.filter((w) => w.signal === name).length, 0);
@@ -191,12 +194,12 @@ function layoutProblem(d) {
     for (let i = 0; i < ws.length; i++) {
       const w = ws[i];
       if (w.type !== 'value' && w.type !== 'text') continue;
-      const px = nameDigits(w.font, w.type === 'value' ? 48 : 20);
-      const width = w.type === 'value' ? (w.w !== undefined ? w.w : DEFAULTS.value.w) : (w.text || '').length * px * 0.6;
-      const height = px * 1.25, x = w.x || 0, y = w.y || 0;
+      const px = nameDigits(val(w, 'font'), w.type === 'value' ? 48 : 20);
+      const width = w.type === 'value' ? val(w, 'w') : (val(w, 'text') || '').length * px * 0.6;
+      const height = px * 1.25, x = val(w, 'x') || 0, y = val(w, 'y') || 0;
       for (const dl of ws) {
-        if (dl.type !== 'dial' || dl.draw_scale === false) continue;   // no disc or scale of its own to redraw
-        const r = (dl.w !== undefined ? dl.w : DEFAULTS.dial.w) / 2, cx = (dl.x || 0) + r, cy = (dl.y || 0) + r;
+        if (dl.type !== 'dial' || val(dl, 'draw_scale') === false) continue;   // no disc or scale of its own to redraw
+        const r = val(dl, 'w') / 2, cx = (val(dl, 'x') || 0) + r, cy = (val(dl, 'y') || 0) + r;
         const nx = Math.min(Math.max(cx, x), x + width), ny = Math.min(Math.max(cy, y), y + height);
         if ((nx - cx) ** 2 + (ny - cy) ** 2 < r * r) return { key: 'ed_err_label_dial', screen: si, widget: i };
       }
@@ -447,7 +450,7 @@ function buildSegments(w) {
 
 // Lamp: lit when the sample value meets its condition (above / below; neither: an on/off signal), else at off_opa.
 function lampLit(w, sd) {
-  const v = sampleOf(sd), a = w.above, b = w.below;
+  const v = sampleOf(sd), a = val(w, 'above'), b = val(w, 'below');
   if (a === undefined && b === undefined) return v >= 0.5;
   return (a !== undefined && v >= a) || (b !== undefined && v <= b);
 }
@@ -489,8 +492,8 @@ function fitStage() {
 function renderStage() {
   stage.innerHTML = '';
   stage.style.background = screen().bg_color || '#000000';
-  const bgPic = previewImage(screen().bg_image);   // drawn as it is at the top-left corner, as on the dash
-  if (bgPic) stage.style.background += ` url(${bgPic.url}) 0 0 / ${bgPic.w}px ${bgPic.h}px no-repeat`;
+  const bgPic = previewImage(screen().bg_image);   // drawn as it is at bg_x, bg_y, as on the dash
+  if (bgPic) stage.style.background += ` url(${bgPic.url}) ${screen().bg_x || 0}px ${screen().bg_y || 0}px / ${bgPic.w}px ${bgPic.h}px no-repeat`;
   widgets().forEach((w, i) => {
     const wrap = el('div', `position:absolute;left:${w.x || 0}px;top:${w.y || 0}px;cursor:move`);
     wrap.dataset.i = i;
@@ -703,6 +706,8 @@ function panelList() {
 function panelScreen() {
   return field(t('ed_bg_color'), `<input type="color" class="form-control form-control-color" data-k="s:bg_color" value="${esc(screen().bg_color || '#000000')}">`) +
     inputFor(['bg_image', 'ed_screen_bg_image', 'image', []], screen(), 's') +
+    `<div class="row g-2"><div class="col-6">${inputFor(N('bg_x', 'ed_screen_bg_x', -2000, 2000), screen(), 's')}</div>` +
+    `<div class="col-6">${inputFor(N('bg_y', 'ed_screen_bg_y', -2000, 2000), screen(), 's')}</div></div>` +
     `<div class="form-text mb-3">${t('ed_screen_bg_hint', { w: SCREEN_W, h: SCREEN_H })}</div>` +
     `<div class="d-flex gap-2"><button class="btn btn-sm btn-outline-light" data-act="screenDup"><i class="fas fa-clone me-1"></i>${t('ed_screen_dup')}</button></div>` +
     `<div class="form-text mt-2">${t('ed_screens_hint')}</div>`;
@@ -767,12 +772,12 @@ function setField(key, el) {
   if (el.type === 'number') v = el.value === '' ? undefined : Number(el.value);
   if (parts[0] === 'w') {
     const w = widgets()[sel], k = parts[1];
-    const def = (DEFAULTS[w.type] || {})[k];
+    const def = typeDef(w.type, k);
     if (k === 'x' || k === 'y') w[k] = v === undefined ? 0 : v;
     else if (v === undefined || v === '' || v === def) delete w[k];
     else w[k] = v;
   } else if (parts[0] === 's') {
-    if (v === undefined || v === '') delete screen()[parts[1]];   // no picture
+    if (v === undefined || v === '' || ((parts[1] === 'bg_x' || parts[1] === 'bg_y') && v === 0)) delete screen()[parts[1]];   // no picture / at 0
     else screen()[parts[1]] = v;
   } else if (parts[0] === 'g') {
     const s = doc.signals[Number(parts[1])];

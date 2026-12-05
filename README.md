@@ -21,8 +21,8 @@ and screens are switched with swipes.
 |---|---|
 | 🖥️ | 800×480 RGB panel, LVGL 9, two frame buffers in PSRAM, no tearing |
 | 🚦 | **Lamp** widget: a telltale (picture or text) lit by a threshold, optionally flashing — turn, beam, check engine, oil, charge, limiter…; on the ESP32-P4 board the car's lamp circuits come in through optocouplers |
-| 🏁 | **Miata preset** for the 1600×720 panel: Road / Track / Tune screens with the car's lamps — see [docs/miata.md](docs/miata.md) |
-| 🖼️ | A background picture per screen (any size up to the screen, uploaded on "Media" as "Screen background"); it can carry the dial faces: dials with "Draw the scale" off draw only their needle and number, which is cheaper |
+| 🏁 | **Miata presets** for the 1600×720 panel, with the car's lamps: *classic* (twin dials), *yellow tach*, *ring* and *race logger* looks, each with a Tune page — see [docs/miata.md](docs/miata.md) |
+| 🖼️ | A background picture per screen (any size up to the screen, placed anywhere on it, uploaded on "Media" as "Screen background"); it can carry the dial faces: dials with "Draw the scale" off draw only their needle and number, which is cheaper |
 | 🎨 | Three ready screens out of the box (main, tuning, drive; the generator is `tools/mk_default_layout.py`). Screens built from a JSON layout: dials (background picture, needle line or picture, ticks, pivot), tiles, numbers, text, bars, segment strips; colours of a tile (background / accent / border) can follow the zone of its signal; a zone has a "panel" flag: a red limit fills the panel, an amber warning only colours the number |
 | 🔤 | 18 fonts of the RD set (Orbitron, Michroma, Russo One, Jura, Black Ops One, Segment7) flashed to the media partition; your own fonts and pictures are uploaded on the "Media" page |
 | 📏 | Pressure units on the Home page: absolute pressure kPa / inHg, boost bar / psi (vacuum in inHg); a signal opts in with the "Pressure" field of the signal table |
@@ -95,7 +95,8 @@ board in the p4_production_test project; **this firmware itself has not been tri
 - **Lamp inputs:** the car's lamp circuits through optocouplers on EXT1 — left / right indicator (GPIO17 / 18),
   headlights (19), high beam (33), handbrake / brake warning (46) — as the signals `turn_l`, `turn_r`, `headlights`,
   `high_beam`, `brake_sw` for lamp widgets. Wiring: [docs/miata.md](docs/miata.md#wiring-the-lamps).
-- **Miata preset:** [docs/miata.md](docs/miata.md) — loaded from the layout editor (*Preset…*).
+- **Miata presets:** [docs/miata.md](docs/miata.md) — classic, yellow tach, ring, race logger; loaded from the layout
+  editor (*Preset…*).
 - **Touch:** the panel's USB HID touch on any of the board's USB-A sockets (`common/board/usb_touch_p4.c`), for the same
   swipes as on the S3 boards; it can be plugged in after power-on. The sockets sit behind a USB 2.0 hub and the panel is
   a Full-Speed device, which needs a transaction translator the ESP-IDF USB host does not have, so the USB host runs as a

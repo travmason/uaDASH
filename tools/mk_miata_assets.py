@@ -5,12 +5,18 @@
                    rings, ticks, numbers, the amber and red bands of the tach), the captions and the marks of the
                    fuel and coolant tracks. The dials of that screen draw only their pointers and numbers on it
                    ("draw_scale": false), which is far cheaper than drawing the scales live.
+  miata_yellow.bin the middle of the "yellow tach" screen (668x668, placed with the screen's bg_x / bg_y): the yellow
+                   face of the rev counter, its ticks, numbers and red band, the gear window, the hub.
+  miata_ring.bin   the middle of the "ring" screen (640x640, placed): the metal ring, the face, ticks and numbers.
+                   Both are only as big as the instrument (the rest of those screens is black): a full screen picture
+                   is 2.3 MB of the media partition, these are 0.9 and 0.8 MB.
   tt_*.bin         telltales for the lamp widgets, lifted from the cluster artwork of the p4_production_test
                    project (tools/art/p4_cluster_source.png), each made a single colour with an alpha channel:
                    turn arrows, low / high beam, brake, check engine, charge, fuel, coolant, oil pressure.
 
 Geometry and palette: tools/miata_geometry.py (shared with tools/mk_default_layout.py, which places the live
-widgets). Fonts: Michroma and Jura (tools/art/fonts, OFL), the families the dash shows its numbers in.
+widgets). Fonts: Michroma and Jura (the families the dash shows its numbers in), Barlow Condensed and Saira, all
+in tools/art/fonts (OFL).
 Needs Pillow and numpy.   python tools/mk_miata_assets.py
 """
 import math
@@ -134,6 +140,111 @@ def road_background():
     return img.resize((G.W, G.H), Image.LANCZOS)
 
 
+def disc(size, cx, cy, r):
+    yy, xx = np.mgrid[0:size[1], 0:size[0]]
+    return np.hypot(xx - cx, yy - cy), yy, xx
+
+
+def paint(img, mask, rgb):
+    """Fill the pixels of mask with rgb (an array of the image's shape, or a colour)."""
+    a = np.asarray(img).copy()
+    a[mask] = (rgb[mask] if isinstance(rgb, np.ndarray) else np.array(rgb)).astype(np.uint8)
+    img.paste(Image.fromarray(a))
+
+
+def gradient(t, stops):
+    """Colours of t (0..1) along stops [(offset, (r, g, b)), ...]."""
+    t = np.clip(t, 0, 1)
+    out = np.zeros(t.shape + (3,))
+    for (o0, c0), (o1, c1) in zip(stops, stops[1:]):
+        m = (t >= o0) & (t <= o1)
+        k = ((t - o0) / max(o1 - o0, 1e-6))[..., None]
+        out[m] = (np.array(c0) * (1 - k) + np.array(c1) * k)[m]
+    return out
+
+
+def ticks_at(d, cx, cy, r, a0, sweep, n, style):
+    for i in range(n + 1):
+        st = style(i)
+        if not st:
+            continue
+        ln, wd, col = st
+        a = a0 + sweep * i / n
+        d.line([pt(cx, cy, r, a), pt(cx, cy, r - ln * SS, a)], fill=col, width=round(wd * SS))
+
+
+def crop(img, box):
+    x, y, w, h = box
+    return img.resize((G.W, G.H), Image.LANCZOS).crop((x, y, x + w, y + h))
+
+
+def yellow_background():
+    img = Image.new("RGB", (G.W * SS, G.H * SS), (0, 0, 0))
+    cx, cy, r = G.YT_C[0] * SS, G.YT_C[1] * SS, G.YT_R * SS
+    dist, yy, _ = disc(img.size, cx, cy, 1)
+    d = ImageDraw.Draw(img)
+    cut = G.YT_CUT * SS
+    d.ellipse([cx - cut, cy - cut, cx + cut, cy + cut], outline=G.YT_EDGE, width=2 * SS)
+    # chrome rim: light on top, dark at the bottom
+    rim = dist <= r + 12 * SS
+    t = ((yy - (cy - r)) / (2 * r))
+    paint(img, rim, gradient(t, [(0, (154, 161, 170)), (0.5, (48, 52, 58)), (1, (11, 12, 14))]))
+    paint(img, dist <= r + 3 * SS, (10, 10, 10))
+    face = dist <= r
+    paint(img, face, gradient(dist / r, [(0, G.YT_YELLOW_IN), (0.75, (246, 195, 0)), (1, G.YT_YELLOW_OUT)]))
+    d = ImageDraw.Draw(img)
+    ang = lambda v: G.YT_START + G.YT_SWEEP * v / G.RPM_MAX
+    rr = r - 12 * SS
+    d.arc([cx - rr - 10 * SS, cy - rr - 10 * SS, cx + rr + 10 * SS, cy + rr + 10 * SS], ang(G.REDLINE), ang(G.RPM_MAX),
+          fill=G.YT_RED, width=20 * SS)
+    ticks_at(d, cx, cy, r - 6 * SS, G.YT_START, G.YT_SWEEP, 40,
+             lambda i: (34, 6, (17, 17, 17)) if i % 5 == 0 else (16, 3, (34, 34, 34)))
+    fnum = font("BarlowCondensed-Bold.ttf", 70)
+    for k in range(9):
+        text_c(d, pt(cx, cy, r - 78 * SS, G.YT_START + G.YT_SWEEP * k / 8), str(k), fnum, (12, 12, 12))
+    text_c(d, (cx, cy - 108 * SS), "x1000 r/min", font("BarlowCondensed-SemiBold.ttf", 22), (58, 47, 0))
+    gx, gy, gw, gh = (v * SS for v in G.YT_GEAR)
+    d.rounded_rectangle([gx, gy, gx + gw, gy + gh], radius=14 * SS, fill=(11, 11, 11), outline=(43, 43, 43), width=3 * SS)
+    h = G.YT_HUB * SS
+    d.ellipse([cx - h, cy - h, cx + h, cy + h], fill=(17, 17, 17), outline=(51, 51, 51), width=3 * SS)
+    d.ellipse([cx - 10 * SS, cy - 10 * SS, cx + 10 * SS, cy + 10 * SS], fill=G.YT_RED)
+    return crop(img, G.YT_BOX)
+
+
+def ring_background():
+    img = Image.new("RGB", (G.W * SS, G.H * SS), (0, 0, 0))
+    cx, cy = G.RG_C[0] * SS, G.RG_C[1] * SS
+    ro, ri = G.RG_RO * SS, G.RG_RI * SS
+    dist, yy, xx = disc(img.size, cx, cy, 1)
+    # the machined ring: a metal gradient running a little off vertical, so it catches the light at the top left
+    t = ((xx - (cx - ro)) * 0.3 + (yy - (cy - ro))) / (2 * ro * 1.3)
+    paint(img, dist <= ro, gradient(t, [(0, (233, 237, 241)), (0.18, (141, 148, 156)), (0.42, (60, 65, 72)),
+                                         (0.55, (185, 192, 200)), (0.75, (74, 80, 88)), (1, (22, 25, 28))]))
+    d = ImageDraw.Draw(img)
+    hr = ro - 5 * SS
+    d.ellipse([cx - hr, cy - hr, cx + hr, cy + hr], outline=(120, 124, 128), width=round(1.5 * SS))
+    paint(img, dist <= ri + 6 * SS, gradient((yy - (cy - ri)) / (2 * ri), [(0, (42, 46, 51)), (1, (12, 13, 15))]))
+    paint(img, dist <= ri, gradient(dist / ri, [(0, (13, 16, 20)), (1, (5, 6, 8))]))
+    d = ImageDraw.Draw(img)
+    white, mid, minor = (242, 244, 246), (137, 148, 160), (61, 69, 79)
+    red, red_dim = G.RG_RED, (138, 37, 32)
+    def st(i):
+        hot = i >= 70
+        if i % 10 == 0:
+            return 22, 3, red if hot else white
+        if i % 5 == 0:
+            return 13, 2, red if hot else mid
+        return 7, 1.2, red_dim if hot else minor
+    ticks_at(d, cx, cy, ri - 14 * SS, G.RG_START, G.RG_SWEEP, 80, st)
+    fnum = font("Saira[wdth,wght].ttf", 40, b"Light")
+    for k in range(9):
+        text_c(d, pt(cx, cy, ri - 62 * SS, G.RG_START + G.RG_SWEEP * k / 8), str(k), fnum, red if k >= 7 else white)
+    fcap = font("Saira[wdth,wght].ttf", 17, b"Regular")
+    text_c(d, (cx, cy + 186 * SS), "K M / H", fcap, (109, 120, 132))
+    text_c(d, (cx, cy + 220 * SS), "x 1 0 0 0   r / m i n", fcap, (109, 120, 132))
+    return crop(img, G.RG_BOX)
+
+
 # ---- telltales ----------------------------------------------------------------------------------------------
 # (name, search window x0, x1, y0, y1 in the artwork, colour, mirror)
 ICONS = [
@@ -173,6 +284,11 @@ def main():
     n = write_bin(os.path.join(OUT, "miata_road.bin"), bg)
     bg.save(os.path.join(ART, "miata_road_preview.png"))
     print("media_p4/miata_road.bin: %dx%d RGB565, %d bytes" % (bg.width, bg.height, n))
+    for name, fn in (("miata_yellow", yellow_background), ("miata_ring", ring_background)):
+        im = fn()
+        n = write_bin(os.path.join(OUT, name + ".bin"), im)
+        im.save(os.path.join(ART, name + "_preview.png"))
+        print("media_p4/%s.bin: %dx%d RGB565, %d bytes" % (name, im.width, im.height, n))
     src = Image.open(os.path.join(ART, "p4_cluster_source.png"))
     sheet = Image.new("RGBA", (len(ICONS) * 80, 80), G.BG + (255,))
     for i, (name, x0, x1, y0, y1, col) in enumerate(ICONS):

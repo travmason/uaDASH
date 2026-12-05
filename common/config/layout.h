@@ -23,7 +23,8 @@
 //         { "type": "segments", "x": 0, "y": 4, "w": 800, "h": 22, "signal": "rpm", "count": 14 },
 //         { "type": "value", "x": 420, "y": 300, "w": 150, "signal": "speed", "font": "48" },
 //         { "type": "text",  "x": 10, "y": 10, "text": "nDash", "font": "20" } ],
-//       "bg_image": "cluster.bin" (optional: a picture of the media partition under the screen) }
+//       "bg_image": "cluster.bin" (optional: a picture of the media partition under the screen),
+//       "bg_x": 0, "bg_y": 0 (optional: where its top-left corner goes, px) }
 //   ]
 // }
 //
@@ -40,7 +41,10 @@
 //   "value"     just the number
 //   "text"      a static label
 // Every widget can leave out any field: it takes the default of its type (the defaults are
-// in layout.c, parse_widget, and repeated by the web editor).
+// in layout.c, parse_widget, and repeated by the web editor), or the layout's own default for the type:
+//   "defaults": { "tile": { "font": "orbitron_56", "bg_color": "#0b0d11" }, "lamp": { ... } }
+// (optional, next to "signals" and "screens"; any widget key, applied under the widget's own keys).
+// It keeps a layout of many alike widgets short: the JSON has to fit in LND_LAYOUT_JSON_MAX.
 //
 // Range, unit and decimals come from the signal table; a widget can override unit
 // ("unit"), decimals ("decimals") and show the value divided by "div" (colour zones
@@ -212,10 +216,13 @@ typedef struct {
 
 typedef struct {
   uint32_t bg_color;
-  // A picture of the media partition (.bin) drawn at the top-left corner under everything; empty - none.
-  // Drawn as it is (not scaled): make it the size of the screen. Being static and unmasked it is cheap to
-  // redraw, so it can carry the scales of the dials ("draw_scale": false) instead of the dials drawing them.
+  // A picture of the media partition (.bin) drawn under everything; empty - none. Drawn as it is (not
+  // scaled) with its top-left corner at bg_x, bg_y (default 0, 0): the size of the screen, or smaller and
+  // placed, the rest of the screen in bg_color (a smaller file in the media partition). Being static and
+  // unmasked it is cheap to redraw, so it can carry the scales of the dials ("draw_scale": false) instead of
+  // the dials drawing them.
   char bg_image[LND_MEDIA_NAME_LEN];
+  int16_t bg_x, bg_y;
   uint8_t widget_count;
   lnd_widget_t widgets[LND_LAYOUT_MAX_WIDGETS];
 } lnd_screen_t;

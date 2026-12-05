@@ -82,10 +82,14 @@ python tools\build_release.py
 
 ## mk_miata_assets.py, miata_geometry.py
 
-`mk_miata_assets.py` рисует картинки пресета Miata в `media_p4/`: циферблаты экрана Road (`miata_road.bin`) и контрольные
-лампы `tt_*.bin` (вырезаны из рисунка `art/p4_cluster_source.png`, одноцветные с альфой). Шрифты Michroma и Jura -
-`art/fonts` (OFL). Геометрия и палитра общие с `mk_default_layout.py` - в `miata_geometry.py`. Нужны Pillow и numpy.
-Подробно: [docs/miata.md](../docs/miata.md).
+`mk_miata_assets.py` рисует картинки пресетов Miata в `media_p4/`: циферблаты экрана Road (`miata_road.bin`), жёлтый
+тахометр (`miata_yellow.bin`) и кольцо (`miata_ring.bin`) - эти две размером с сам прибор, экран ставит их на место
+(`bg_x` / `bg_y`), - и контрольные лампы `tt_*.bin` (вырезаны из рисунка `art/p4_cluster_source.png`, одноцветные с
+альфой). Шрифты Michroma, Jura, Barlow Condensed и Saira - `art/fonts` (OFL). Геометрия и палитра общие с
+`mk_default_layout.py` - в `miata_geometry.py`. Нужны Pillow и numpy. Подробно: [docs/miata.md](../docs/miata.md).
+
+`mk_default_layout.py` пишет пресеты в `www/presets/` и выносит общие для виджетов одного типа значения в
+`"defaults"` раскладки (`layout.h`): так пресет короче и остаётся место под свои правки (до 16 КБ JSON).
 
 ## webtest/
 
