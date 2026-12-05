@@ -8,6 +8,13 @@
 #include "freertos/semphr.h"
 #include "json_util.h"
 #include "layout_default.h"
+
+// The built-in layout of the board's screen: 800x480 (the S3 boards) or 1600x720 (the P4 board).
+#if NDASH_LAYOUT_WIDE
+#define LND_LAYOUT_BUILTIN_JSON LND_LAYOUT_DEFAULT_JSON_WIDE
+#else
+#define LND_LAYOUT_BUILTIN_JSON LND_LAYOUT_DEFAULT_JSON
+#endif
 #include "nvs.h"
 
 static const char *TAG = "layout";
@@ -563,7 +570,7 @@ void lnd_layout_init(void)
     {
       ESP_LOGW(TAG, "Stored layout is broken, using built-in");
     }
-    bool ok = parse(LND_LAYOUT_DEFAULT_JSON, tmp);
+    bool ok = parse(LND_LAYOUT_BUILTIN_JSON, tmp);
     configASSERT(ok);
     ESP_LOGI(TAG, "Built-in layout: %u screens, %u signals", (unsigned)tmp->count, (unsigned)tmp->signal_count);
   }
@@ -694,7 +701,7 @@ char *lnd_layout_json_dup(void)
   char *json = nvs_load_json();
   if (json == NULL)
   {
-    json = strdup(LND_LAYOUT_DEFAULT_JSON);
+    json = strdup(LND_LAYOUT_BUILTIN_JSON);
   }
   return json;
 }
@@ -724,7 +731,7 @@ esp_err_t lnd_layout_reset(void)
     {
       return ESP_ERR_NO_MEM;
     }
-    bool ok = parse(LND_LAYOUT_DEFAULT_JSON, tmp);
+    bool ok = parse(LND_LAYOUT_BUILTIN_JSON, tmp);
     configASSERT(ok);
     set_current(tmp);
     free(tmp);

@@ -19,8 +19,11 @@ if(NOT NDASH_BOARD IN_LIST NDASH_SUPPORTED_BOARDS)
 endif()
 if(NDASH_BOARD IN_LIST NDASH_P4_BOARDS)
     set(IDF_TARGET esp32p4)
+    # The 1600x720 HDMI panel: the built-in layout made for it (common/config/layout_default.h).
+    set(NDASH_LAYOUT_WIDE 1 CACHE INTERNAL "")
 else()
     set(IDF_TARGET esp32s3)
+    set(NDASH_LAYOUT_WIDE 0 CACHE INTERNAL "")
 endif()
 
 # Each build directory keeps its own sdkconfig (generated from sdkconfig.defaults and

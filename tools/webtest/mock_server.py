@@ -112,7 +112,7 @@ bench = {"demo": False, "held": {}, "cmds": None}   # held: name -> (value, unti
 
 
 def bench_signals():
-    text = state["layout"] or c_string_define(LAYOUT_DEFAULT_H, "LND_LAYOUT_DEFAULT_JSON")
+    text = state["layout"] or c_string_define(LAYOUT_DEFAULT_H, "LND_LAYOUT_DEFAULT_JSON_WIDE" if P4 else "LND_LAYOUT_DEFAULT_JSON")
     try:
         return json.loads(text).get("signals") or []
     except ValueError:
@@ -172,7 +172,8 @@ def c_string_define(path, name):
     """The value of `#define name "..." "..."`: C string literals glued together."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
-    body = text[text.index(name):]
+    body = text[text.index("#define " + name + " "):]
+    body = body[:body.find("\n\n")] if "\n\n" in body else body   # this define only: it ends at a blank line
     parts = re.findall(r'"((?:[^"\\]|\\.)*)"', body)
     return "".join(parts).replace('\\"', '"').replace("\\\\", "\\")
 
@@ -732,7 +733,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if path == "/api/auth/status":
                 return self.send_json({"enabled": bool(state["auth_password"])})
             if path == "/api/layout":
-                return self.send_json(state["layout"] or c_string_define(LAYOUT_DEFAULT_H, "LND_LAYOUT_DEFAULT_JSON"))
+                return self.send_json(state["layout"] or c_string_define(LAYOUT_DEFAULT_H, "LND_LAYOUT_DEFAULT_JSON_WIDE" if P4 else "LND_LAYOUT_DEFAULT_JSON"))
             if path == "/api/display":
                 return self.send_json({"brightness": state["brightness"], "has_brightness": True, "baro": state["baro"], "boost": state["boost"], "button_pin": state["button_pin"]})
             if path == "/api/wifi":

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generates common/config/layout_default.h (the layout used until a saved one exists) and adds the "boost" entry
-to the CAN preset in common/config/can_map_default.h.
+"""Generates common/config/layout_default.h (the layouts used until a saved one exists: 800x480 for the S3 boards,
+1600x720 for the ESP32-P4 board) and adds the "boost" entry to the CAN preset in common/config/can_map_default.h.
 
 The layout is described here, in one place, with the palette and the helpers; the header is generated. Run it after
 changing the design:   python tools/mk_default_layout.py
@@ -155,7 +155,119 @@ def screens():
     return s
 
 
-def check(doc):
+# ---- 1600x720 (the ESP32-P4 board's HDMI bar panel) ----------------------------------------------------------
+# After the cluster first built for this panel in the p4_production_test project: amber on black, two big dials with
+# a 240-degree sweep (speed 0-160, rpm 0-8 with the red line from 7000), the middle column between them, and its
+# "track" and "data" screens. Kept cheap to draw, as the 800x480 screens are:
+#  - no background picture (the original's 2.3 MB artwork): under a moving needle it is redrawn with every frame -
+#    the 800x480 tuning screen ran at 14 fps with two pictures. The scales are drawn by the dial itself;
+#  - line needles, not pictures: a rotated picture costs a transform per pixel (the original swept an arc instead);
+#  - the number of a dial sits in the bottom gap of its scale, where the needle never passes, so the needle does
+#    not redraw it; no text or value over a dial (the firmware refuses that, see layout_check);
+#  - fast numbers rounded (rpm to 50, as the original's RPM_STEP); 9 / 7 / 13 live widgets, under the 14 limit.
+W_AMBER = "#ffa320"     # the original's COL_AMBER: scales, captions
+W_VALUE = "#f5c542"     # COL_VALUE: the smaller numbers
+W_BIG = "#ffe9a8"       # COL_BIG: the dial numbers, needles
+W_DIM = "#6b6b6b"       # COL_DIM
+W_RULE = "#8a6a2a"      # COL_RULE: rings, frames, minor ticks
+W_RED = "#ff0000"       # the red line of the artwork
+W_PANEL = "#0b0906"
+W_OFF = "#241a0a"       # unlit lamps / the empty part of a bar
+
+# The signals of the wide layout: the same as above, but the rpm zones and the speed range of the original cluster.
+SIGNALS_WIDE = [dict(g) for g in SIGNALS]
+for g in SIGNALS_WIDE:
+    if g["name"] == "rpm":
+        g["zones"] = [zone(6500, 7000, "#ff7060", False), zone(7000, 8000, W_RED)]
+    if g["name"] == "speed":
+        g["max"] = 160
+
+
+def dial_w(x, signal, caption, **extra):
+    """One of the two cluster dials: 604 px across, centred at y 376 as in the original."""
+    d = dict(type="dial", x=x, y=74, w=604, signal=signal, bg_color="#000000", angle=240, rotation=150,
+             ticks=17, major_every=2, label_font="russo_40", label_color=W_AMBER, tick_color=W_AMBER,
+             minor_color=W_RULE, major_len=20, minor_len=10, major_w=5, minor_w=3, label_gap=4,
+             bezel_w=3, bezel_color=W_RULE, needle_color=W_BIG, needle_w=6, needle_margin=24, needle_image="",
+             show_hub=True, hub_d=26, zone_w=12, zone_offset=0, zone_opa=255,
+             center_value=True, cv_font="russo_64", cv_color=W_BIG, cv_dy=95,
+             center_text=caption, ct_font="russo_28", ct_color=W_AMBER, ct_dy=160)
+    d.update(extra)
+    return d
+
+
+def tile_w(x, y, w, h, signal, **extra):
+    """A plain amber readout: dark panel, thin bronze frame, the zone colours the number (red fills the panel)."""
+    t = dict(type="tile", x=x, y=y, w=w, h=h, signal=signal, font="russo_40", color=W_VALUE, bg_color=W_PANEL,
+             border_w=1, border_color=W_RULE, radius=4, accent="none", title_font="20", unit_font="20",
+             title_color=W_AMBER, unit_color=W_DIM, zone_color=True, zone_bg=True)
+    t.update(extra)
+    return t
+
+
+def vbar_w(x, signal):
+    return dict(type="bar", x=x, y=248, w=34, h=230, signal=signal, vertical=True, color=W_AMBER, bg_color=W_OFF,
+                bg_opa=255, border_w=1, border_color=W_RULE, radius=2, zone_color=True, mark_step=0)
+
+
+def segs_w(x, signal):
+    """The original's 12-segment fuel / temperature tracks, under the dials (outside the discs)."""
+    return dict(type="segments", x=x, y=690, w=300, h=20, signal=signal, count=12, gap=3, radius=2,
+                color=W_AMBER, off_color=W_OFF, zone_color=True)
+
+
+def text_w(x, y, text, font="20", color=W_AMBER):
+    return dict(type="text", x=x, y=y, text=text, font=font, color=color)
+
+
+def screens_wide():
+    s = []
+
+    # 1. Cluster: speed and rpm dials where the original had them, the middle column between them (oil temperature
+    # and oil pressure bars on its edges, boost / mixture / battery in the middle), fuel and coolant tracks under the
+    # dials. 9 live widgets.
+    w = [dial_w(70, "speed", "km/h"),
+         dial_w(926, "rpm", "r/min", label_div=1000, round=50),
+         vbar_w(684, "oil_temp"), vbar_w(882, "oil_press"),
+         text_w(680, 486, "OIL T", "14"), text_w(878, 486, "OIL P", "14"),
+         segs_w(222, "fuel_level"), text_w(196, 686, "E"), text_w(532, 686, "F"), text_w(100, 688, "FUEL", "14"),
+         segs_w(1078, "coolant"), text_w(1052, 686, "C"), text_w(1388, 686, "H"), text_w(1440, 688, "TEMP", "14")]
+    for i, (sig, ex) in enumerate([("boost", {}), ("afr", {}), ("vbat", {})]):
+        w.append(tile_w(728, 180 + 112 * i, 144, 100, sig, title_font="14", unit_font="14", **ex))
+    s.append(dict(bg_color="#000000", widgets=w))
+
+    # 2. Track (the original's Ford GT style): an rpm band across the top with its number in a box at the end, the
+    # speed big underneath, boost and oil pressure beside it, coolant and fuel in the bottom corners. The top corners
+    # stay empty: the original notes the dash curves down there. 7 live widgets.
+    w = [dict(type="bar", x=140, y=150, w=1170, h=70, signal="rpm", color=W_AMBER, bg_color=W_OFF, bg_opa=255,
+              border_w=2, border_color=W_RULE, radius=4, zone_color=True, mark_step=1000, mark_div=1000,
+              mark_font="russo_28", mark_color=W_AMBER, mark_gap=8),
+         tile_w(1348, 150, 196, 104, "rpm", font="russo_40", color=W_BIG, round=50, border_w=2, border_color=W_AMBER),
+         dict(type="value", x=400, y=330, w=440, signal="speed", font="speed160", color=W_BIG),
+         text_w(585, 500, "km/h", "russo_28"),
+         tile_w(960, 330, 260, 100, "boost"), tile_w(960, 442, 260, 100, "oil_press", **BAR_UNIT),
+         tile_w(60, 580, 280, 110, "coolant"), tile_w(1260, 580, 280, 110, "fuel_level")]
+    s.append(dict(bg_color="#000000", widgets=w))
+
+    # 3. Data: speed and rpm as bars across the top (as the original), then the signals as numbers in a
+    # 4-column grid. Manifold pressure is left out: boost is the same sensor. 13 live widgets.
+    w = [text_w(120, 70, "SPEED", "26"), text_w(120, 138, "RPM", "26"),
+         dict(type="bar", x=330, y=64, w=1090, h=46, signal="speed", color=W_AMBER, bg_color=W_OFF, bg_opa=255,
+              border_w=1, border_color=W_RULE, radius=3, mark_step=0),
+         dict(type="bar", x=330, y=132, w=1090, h=46, signal="rpm", color=W_AMBER, bg_color=W_OFF, bg_opa=255,
+              border_w=1, border_color=W_RULE, radius=3, zone_color=True, mark_step=0)]
+    grid = [("speed", {}), ("rpm", dict(round=50)), ("boost", {}), ("afr", {}),
+            ("coolant", {}), ("oil_temp", {}), ("oil_press", BAR_UNIT), ("iat", {}),
+            ("fuel_press", BAR_UNIT), ("vbat", {}), ("fuel_level", {})]
+    for i, (sig, ex) in enumerate(grid):
+        r, c = divmod(i, 4)
+        x0 = 120 if r < 2 else 120 + 345 // 2   # the last row (3 tiles) is centred
+        w.append(tile_w(x0 + 345 * c, 250 + 150 * r, 330, 134, sig, **ex))
+    s.append(dict(bg_color="#000000", widgets=w))
+    return s
+
+
+def check(doc, scr_w=800, scr_h=480):
     assert len(doc["signals"]) <= 16
     names = {g["name"] for g in doc["signals"]}
     for n, sc in enumerate(doc["screens"], 1):
@@ -164,11 +276,13 @@ def check(doc):
         assert len(live) <= 14, (n, len(live))
         assert len(dials) <= 2, n
         for x in sc["widgets"]:
+            # text / caption fields are char[24] in the firmware (layout.h)
+            assert len(x.get("text", "")) <= 23 and len(x.get("center_text", "")) <= 23, (n, x)
             if x.get("signal"):
                 assert x["signal"] in names, (n, x["signal"])
             h = x.get("w", 0) if x["type"] == "dial" else x.get("h", 0)
             if x["type"] != "text":
-                assert x.get("x", 0) + x.get("w", 0) <= 800 and x.get("y", 0) + h <= 480, (n, x)
+                assert x.get("x", 0) + x.get("w", 0) <= scr_w and x.get("y", 0) + h <= scr_h, (n, x)
         print("screen %d: %d live widgets, %d dials" % (n, len(live), len(dials)))
 
 
@@ -182,6 +296,8 @@ def c_define(name, text, comment):
 def main():
     doc = {"version": 1, "signals": SIGNALS, "screens": screens()}
     check(doc)
+    wide = {"version": 1, "signals": SIGNALS_WIDE, "screens": screens_wide()}
+    check(wide, 1600, 720)
     comment = """#pragma once
 
 // The layout used until a saved one exists (and after "reset to built-in"). Generated by tools/mk_default_layout.py:
@@ -192,11 +308,19 @@ def main():
 // Colour zones are examples: set the limits of the engine on the "Signals" tab of the editor. A red zone fills the
 // panel of a tile, an amber one ("fill": false) colours the number.
 // Pressures: MAP and boost follow the pressure units of the settings; the sensors are shown in bar (value / 100).
+//
+// LND_LAYOUT_DEFAULT_JSON_WIDE is the one for the 1600x720 panel of the ESP32-P4 board (layout.c picks it there),
+// after the cluster of the p4_production_test project:
+//   1. Cluster  speed and rpm dials, oil temperature / pressure bars and three readouts between them, fuel and
+//               coolant tracks under the dials
+//   2. Track    an rpm band across the top, the speed in big digits, four readouts
+//   3. Data     speed and rpm bars, the signals as numbers in a grid
 """
-    text = c_define("LND_LAYOUT_DEFAULT_JSON", doc, comment)
-    assert len(json.dumps(doc, ensure_ascii=False, separators=(",", ":"))) < 16384
+    text = c_define("LND_LAYOUT_DEFAULT_JSON", doc, comment) + "\n" + c_define("LND_LAYOUT_DEFAULT_JSON_WIDE", wide, "")
+    for d in (doc, wide):
+        assert len(json.dumps(d, ensure_ascii=False, separators=(",", ":"))) < 16384
     open(LAYOUT_H, "w", encoding="utf-8", newline="\n").write(text)
-    print("layout_default.h: %d bytes of JSON" % len(json.dumps(doc, ensure_ascii=False, separators=(",", ":"))))
+    print("layout_default.h: %d + %d bytes of JSON" % tuple(len(json.dumps(d, ensure_ascii=False, separators=(",", ":"))) for d in (doc, wide)))
 
     # CAN preset: boost is the MAP frame field again (the same signal under another name)
     s = open(CAN_H, encoding="utf-8").read()
