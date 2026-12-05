@@ -10,6 +10,7 @@ The limits of the firmware are checked here as well (14 live widgets and 2 dials
 import json
 import os
 import re
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYOUT_H = os.path.join(ROOT, "common", "config", "layout_default.h")
@@ -277,6 +278,203 @@ def screens_wide():
     return s
 
 
+# ---- the Miata preset (1600x720, the ESP32-P4 board) ---------------------------------------------------------
+# Not built in: written to www/presets/ and loaded from the layout editor ("Preset"). Its pictures are in
+# media_p4/ (tools/mk_miata_assets.py), its geometry in tools/miata_geometry.py.
+#   1. Road   twin NA-style dials on a pre-rendered face (chrome rings, ticks, amber / red bands), pointer
+#             needles; speed in the speedometer, gear in the tachometer; fuel and coolant tracks in the dials'
+#             bottom gaps, each over its warning lamp; the middle column: turn and beam lamps, oil pressure,
+#             oil temperature, AFR and battery, then the warning lamps. 9 live widgets, 12 lamps.
+#   2. Track  shift lights across the top (flashing at the limiter), an rpm bar, gear, speed and AFR big,
+#             six readouts, a lamp row. 11 live widgets, 9 lamps.
+#   3. Tune   fourteen engine values in a grid and the ECU's status lamps. 14 live widgets, 3 lamps.
+# The top corners stay empty: the dash curves down there and hides them.
+# rusEFI fields: see the CAN preset (main(), "extra"); turn_l / turn_r / headlights / high_beam / brake_sw are the
+# board's optocoupler inputs (common/board/board.h, LND_LAMP_INPUTS).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import miata_geometry as MG  # noqa: E402
+
+M_WHITE, M_DIM, M_NEEDLE = MG.hexc(MG.WHITE), MG.hexc(MG.DIM), MG.hexc(MG.NEEDLE)
+M_AMBER, M_RED, M_BLUE = MG.hexc(MG.AMBER), MG.hexc(MG.RED), MG.hexc(MG.BLUE)
+M_BG, M_PANEL, M_EDGE, M_OFF = "#050607", "#0b0d11", "#1e232a", "#1a1e24"
+
+
+def onoff(name, title):
+    return dict(name=name, title=title, unit="", min=0, max=1, decimals=0)
+
+
+SIGNALS_MIATA = [
+    dict(name="rpm", title="RPM", unit="rpm", min=0, max=MG.RPM_MAX, decimals=0,
+         zones=[zone(MG.SHIFT_RPM, MG.REDLINE, AMBER, False), zone(MG.REDLINE, MG.RPM_MAX, RED)]),
+    dict(name="speed", title="SPEED", unit="km/h", min=0, max=MG.SPEED_MAX, decimals=0),
+    dict(name="gear", title="GEAR", unit="", min=0, max=6, decimals=0),
+    dict(name="afr", title="AFR", unit="", min=10, max=20, decimals=1,
+         zones=[zone(10, 11, AMBER, False), zone(15.5, 20, RED)]),
+    dict(name="map", title="MAP", unit="kPa", pressure="abs", min=0, max=250, decimals=0),
+    dict(name="coolant", title="COOLANT", unit="°C", min=40, max=120, decimals=0,
+         zones=[zone(100, 105, AMBER, False), zone(105, 120, RED)]),
+    dict(name="oil_press", title="OIL PRESS", unit="kPa", min=0, max=700, decimals=0,
+         zones=[zone(0, 100, RED), zone(100, 150, AMBER, False)]),
+    dict(name="oil_temp", title="OIL TEMP", unit="°C", min=40, max=150, decimals=0,
+         zones=[zone(120, 130, AMBER, False), zone(130, 150, RED)]),
+    dict(name="iat", title="INTAKE", unit="°C", min=-20, max=80, decimals=0,
+         zones=[zone(50, 60, AMBER, False), zone(60, 80, RED)]),
+    dict(name="fuel_level", title="FUEL", unit="%", min=0, max=100, decimals=0,
+         zones=[zone(0, 10, RED), zone(10, 20, AMBER, False)]),
+    dict(name="vbat", title="BATTERY", unit="V", min=8, max=16, decimals=1,
+         zones=[zone(8, 12, RED), zone(12, 12.8, AMBER, False), zone(15, 16, RED)]),
+    dict(name="fuel_press", title="FUEL PRESS", unit="kPa", min=0, max=600, decimals=0,
+         zones=[zone(0, 200, RED), zone(200, 250, AMBER, False)]),
+    dict(name="timing", title="TIMING", unit="°", min=-10, max=50, decimals=1),
+    dict(name="inj_duty", title="INJ DUTY", unit="%", min=0, max=100, decimals=0,
+         zones=[zone(80, 90, AMBER, False), zone(90, 100, RED)]),
+    dict(name="tps", title="TPS", unit="%", min=0, max=100, decimals=0),
+    dict(name="stft", title="FUEL TRIM", unit="%", min=-25, max=25, decimals=1,
+         zones=[zone(-25, -10, AMBER, False), zone(10, 25, AMBER, False)]),
+    dict(name="egt", title="EGT", unit="°C", min=0, max=1100, decimals=0,
+         zones=[zone(850, 950, AMBER, False), zone(950, 1100, RED)]),
+    dict(name="knock", title="KNOCK", unit="", min=0, max=1000, decimals=0),
+    onoff("cel", "CHECK ENGINE"), onoff("rev_limit", "REV LIMIT"), onoff("fan", "FAN"),
+    onoff("turn_l", "TURN LEFT"), onoff("turn_r", "TURN RIGHT"), onoff("headlights", "HEADLIGHTS"),
+    onoff("high_beam", "HIGH BEAM"), onoff("brake_sw", "BRAKE"),
+]
+
+
+def m_tile(x, y, w, h, signal, font="michroma_36", **extra):
+    t = dict(type="tile", x=x, y=y, w=w, h=h, signal=signal, font=font, color=M_WHITE, bg_color=M_PANEL,
+             border_w=1, border_color=M_EDGE, radius=8, title_font="jura_24", unit_font="jura_24",
+             title_color=M_DIM, unit_color=M_DIM, zone_color=True, zone_bg=True)
+    t.update(extra)
+    return t
+
+
+def m_tile_plain(x, y, w, h, signal, font="michroma_36", **extra):
+    """Track / Tune: no border, white title, amber unit (the firmware's tile defaults: shorter JSON)."""
+    t = dict(type="tile", x=x, y=y, w=w, h=h, signal=signal, font=font, color=M_WHITE, bg_color=M_PANEL,
+             border_w=0, title_font="jura_24", unit_font="jura_24", zone_color=True, zone_bg=True)
+    t.update(extra)
+    return t
+
+
+def m_lamp(x, y, signal, image=None, text=None, w=64, h=56, **extra):
+    l = dict(type="lamp", x=x, y=y, w=w, h=h, signal=signal)   # unlit at the firmware's off_opa (30)
+    if image:
+        l["image"] = image + ".bin"
+    if text:
+        l.update(text=text, font="jura_24", color=M_RED, bg_color=M_PANEL, border_w=2, radius=6)
+    l.update(extra)
+    return l
+
+
+def m_text(x, y, text, font="jura_24", color=M_DIM):
+    return dict(type="text", x=x, y=y, text=text, font=font, color=color)
+
+
+def m_dial(centre, signal, **extra):
+    cx, cy = centre
+    d = dict(type="dial", x=cx - MG.R, y=cy - MG.R, w=2 * MG.R, signal=signal, draw_scale=False,
+             angle=MG.SWEEP, rotation=MG.START, needle_image="", needle_color=M_NEEDLE, needle_width=8,
+             needle_start=MG.NEEDLE_START, needle_margin=MG.NEEDLE_MARGIN, show_hub=False, center_value=False)
+    d.update(extra)
+    return d
+
+
+def m_track(centre, signal, start, end):
+    cx, cy = centre
+    return dict(type="segments", x=cx - MG.TRACK_W // 2, y=cy + MG.TRACK_DY, w=MG.TRACK_W, h=MG.TRACK_H,
+                signal=signal, count=10, gap=4, radius=2, start=start, end=end, color=M_WHITE, off_color=M_OFF,
+                zone_color=True)
+
+
+# Values the firmware takes anyway (layout.c: widget_defaults, parse_signal, parse_lamp): left out of the preset
+# to keep it well inside LND_LAYOUT_JSON_MAX (16 KB), so it can still be edited and saved.
+FW_DEFAULTS = {
+    "tile": dict(w=240, h=104, font="48", title_font="14", unit_font="14", border_w=2, border_color="#5a5a5a",
+                 radius=8),
+    "lamp": dict(w=64, h=48, color="#f5b800", bg_color="#000000", font="20", off_opa=30, radius=6, border_w=0,
+                 flash=False),
+    "value": dict(w=150, font="48"),
+    "text": dict(font="20", color="#ffffff"),
+    "segments": dict(count=14, gap=4, radius=3),
+}
+
+
+def strip_defaults(doc):
+    # (signal fields stay: the layout editor reads min / max / decimals / unit of every signal)
+    for sc in doc["screens"]:
+        for x in sc["widgets"]:
+            for k, v in FW_DEFAULTS.get(x["type"], {}).items():
+                if x.get(k) == v:
+                    del x[k]
+    return doc
+
+
+def screens_miata():
+    s = []
+    sx, sy = MG.SPEEDO
+    tx, ty = MG.TACHO
+    lamp_y = sy + MG.TRACK_DY + MG.TRACK_H + 8
+
+    # 1. Road
+    w = [m_dial(MG.SPEEDO, "speed", center_value=True, cv_font="orbitron_96", cv_color=M_WHITE, cv_dy=-14),
+         m_dial(MG.TACHO, "rpm"),
+         # the gear in the middle of the tachometer (the tach has no scale of its own to redraw under it)
+         dict(type="value", x=tx - 110, y=ty - 110, w=220, signal="gear", font="speed160", color=M_NEEDLE),
+         m_track(MG.SPEEDO, "fuel_level", 0, 100),
+         m_track(MG.TACHO, "coolant", 60, 120),   # half way at 90 deg C
+         m_lamp(sx - 32, lamp_y, "fuel_level", "tt_fuel", below=12, off_opa=60),
+         m_lamp(tx - 32, lamp_y, "coolant", "tt_coolant", above=105, flash=True, off_opa=60),
+         # the middle column: turn and beam lamps on top
+         m_lamp(660, 16, "turn_l", "tt_turn_l"), m_lamp(736, 16, "headlights", "tt_low_beam", w=60),
+         m_lamp(804, 16, "high_beam", "tt_high_beam", w=60), m_lamp(876, 16, "turn_r", "tt_turn_r")]
+    for i, (sig, ex) in enumerate([("oil_press", dict(text="OIL", **BAR_UNIT)), ("oil_temp", {}), ("afr", {}), ("vbat", {})]):
+        w.append(m_tile(670, 96 + 102 * i, 260, 92, sig, **ex))
+    for i, (sig, img, txt, ex) in enumerate([
+            ("cel", "tt_cel", None, {}), ("oil_press", "tt_oil", None, dict(below=70)),
+            ("vbat", "tt_charge", None, dict(below=12)), ("brake_sw", "tt_brake", None, {}),
+            ("fan", None, "FAN", dict(color=M_BLUE)), ("rev_limit", None, "LIMIT", dict(flash=True))]):
+        r, c = divmod(i, 3)
+        w.append(m_lamp(668 + 94 * c, 512 + 92 * r, sig, img, txt, w=84, h=80, **ex))
+    s.append(dict(bg_color=M_BG, bg_image="miata_road.bin", widgets=w))
+
+    # 2. Track
+    w = [dict(type="segments", x=240, y=22, w=1120, h=40, signal="rpm", count=16, gap=6, radius=4,
+              start=4800, end=MG.REDLINE, color=MG.hexc(MG.GREEN), off_color=M_OFF, zone_color=True,
+              flash_above=MG.REDLINE),
+         dict(type="bar", x=240, y=80, w=1120, h=50, signal="rpm", color=M_WHITE, bg_color=M_PANEL, bg_opa=255,
+              border_w=1, border_color=M_EDGE, radius=4, zone_color=True, mark_step=1000, mark_div=1000,
+              mark_font="jura_24", mark_color=M_DIM, mark_gap=6),
+         dict(type="value", x=690, y=186, w=220, signal="gear", font="speed160", color=M_NEEDLE),
+         m_text(771, 368, "GEAR"),
+         dict(type="value", x=370, y=230, w=300, signal="speed", font="orbitron_96", color=M_WHITE),
+         m_text(491, 352, "km/h"),
+         dict(type="value", x=930, y=230, w=300, signal="afr", font="orbitron_96", color=M_WHITE, zone_color=True),
+         m_text(1062, 352, "AFR")]
+    for i, (sig, ex) in enumerate([("oil_press", dict(text="OIL", **BAR_UNIT)), ("oil_temp", {}), ("coolant", {}),
+                                   ("iat", {}), ("fuel_press", dict(text="FUEL", **BAR_UNIT)), ("vbat", {})]):
+        w.append(m_tile_plain(240 + 190 * i, 420, 178, 120, sig, **ex))
+    lamps = [("turn_l", "tt_turn_l", None, {}), ("cel", "tt_cel", None, {}), ("oil_press", "tt_oil", None, dict(below=70)),
+             ("coolant", "tt_coolant", None, dict(above=105, flash=True)), ("vbat", "tt_charge", None, dict(below=12)),
+             ("rev_limit", None, "LIMIT", dict(flash=True)), ("fan", None, "FAN", dict(color=M_BLUE)),
+             ("brake_sw", "tt_brake", None, {}), ("turn_r", "tt_turn_r", None, {})]
+    for i, (sig, img, txt, ex) in enumerate(lamps):
+        w.append(m_lamp(240 + 132 * i, 590, sig, img, txt, w=96, h=80, **ex))
+    s.append(dict(bg_color=M_BG, widgets=w))
+
+    # 3. Tune
+    w = [m_lamp(608, 24, "cel", "tt_cel", w=120, h=60), m_lamp(740, 24, "rev_limit", None, "LIMIT", w=120, h=60, flash=True),
+         m_lamp(872, 24, "fan", None, "FAN", w=120, h=60, color=M_BLUE)]
+    grid = [("rpm", dict(round=50)), ("map", {}), ("afr", {}), ("timing", {}), ("inj_duty", {}),
+            ("tps", {}), ("stft", {}), ("egt", {}), ("knock", {}), ("iat", {}),
+            ("coolant", {}), ("oil_temp", {}), ("fuel_press", BAR_UNIT), ("vbat", {})]
+    for i, (sig, ex) in enumerate(grid):
+        r, c = divmod(i, 5)
+        x0 = 46 if r < 2 else 46 + (292 + 12) // 2   # the last row (4 tiles) centred
+        w.append(m_tile_plain(x0 + 304 * c, 110 + 196 * r, 292, 180, sig, font="orbitron_56", **ex))
+    s.append(dict(bg_color=M_BG, widgets=w))
+    return s
+
+
 LAYOUT_C = os.path.join(ROOT, "common", "config", "layout.c")
 
 
@@ -286,13 +484,30 @@ def check(doc, scr_w=800, scr_h=480):
     keys = {k for g in doc["signals"] for k in g} | {k for sc in doc["screens"] for k in sc} | \
         {k for sc in doc["screens"] for x in sc["widgets"] for k in x}
     assert keys <= known, sorted(keys - known)
-    assert len(doc["signals"]) <= 16
+    assert len(doc["signals"]) <= 32                         # LND_LAYOUT_MAX_SIGNALS
     names = {g["name"] for g in doc["signals"]}
     for n, sc in enumerate(doc["screens"], 1):
-        live = [x for x in sc["widgets"] if x["type"] not in ("text",)]
+        live = [x for x in sc["widgets"] if x["type"] not in ("text", "lamp")]
         dials = [x for x in sc["widgets"] if x["type"] == "dial"]
-        assert len(live) <= 14, (n, len(live))
-        assert len(dials) <= 2, n
+        lamps = [x for x in sc["widgets"] if x["type"] == "lamp"]
+        assert len(sc["widgets"]) <= 32, (n, len(sc["widgets"]))   # LND_LAYOUT_MAX_WIDGETS
+        assert len(live) <= 14, (n, len(live))               # LND_LAYOUT_MAX_LIVE
+        assert len(dials) <= 2, n                            # LND_LAYOUT_MAX_DIALS
+        assert len(lamps) <= 14, (n, len(lamps))             # LND_LAYOUT_MAX_LAMPS
+        for x in sc["widgets"]:
+            if x["type"] == "lamp" and x.get("image"):
+                assert any(os.path.exists(os.path.join(ROOT, d, x["image"])) for d in ("media", "media_p4")), x["image"]
+            # no number or text over a dial that draws its own scale (layout.c, label_touches_dial)
+            if x["type"] in ("value", "text"):
+                px = int(re.search(r"(\d+)$", x.get("font", "48" if x["type"] == "value" else "20")).group(1))
+                tw = x.get("w", 150) if x["type"] == "value" else len(x["text"]) * px * 0.6
+                for dl in dials:
+                    if dl.get("draw_scale", True) is False:
+                        continue
+                    r = dl.get("w", 460) / 2
+                    cx, cy = dl["x"] + r, dl["y"] + r
+                    nx, ny = min(max(cx, x["x"]), x["x"] + tw), min(max(cy, x["y"]), x["y"] + px * 1.25)
+                    assert (nx - cx) ** 2 + (ny - cy) ** 2 >= r * r, (n, "over a dial", x)
         if sc.get("bg_image"):
             assert any(os.path.exists(os.path.join(ROOT, d, sc["bg_image"])) for d in ("media", "media_p4")), sc["bg_image"]
         for x in sc["widgets"]:
@@ -303,7 +518,7 @@ def check(doc, scr_w=800, scr_h=480):
             h = x.get("w", 0) if x["type"] == "dial" else x.get("h", 0)
             if x["type"] != "text":
                 assert x.get("x", 0) + x.get("w", 0) <= scr_w and x.get("y", 0) + h <= scr_h, (n, x)
-        print("screen %d: %d live widgets, %d dials" % (n, len(live), len(dials)))
+        print("screen %d: %d live widgets, %d dials, %d lamps" % (n, len(live), len(dials), len(lamps)))
 
 
 def c_define(name, text, comment):
@@ -313,11 +528,32 @@ def c_define(name, text, comment):
     return comment + "#define %s \\\n" % name + " \\\n".join('    "%s"' % c for c in esc) + "\n"
 
 
+PRESETS = os.path.join(ROOT, "www", "presets")
+
+
+def write_presets(presets):
+    """www/presets/<file> and the index the layout editor lists them from (www/editor.js, "Preset")."""
+    os.makedirs(PRESETS, exist_ok=True)
+    index = []
+    for fname, title, doc in presets:
+        raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
+        assert len(raw.encode("utf-8")) < 16384, (fname, len(raw))   # LND_LAYOUT_JSON_MAX
+        open(os.path.join(PRESETS, fname), "w", encoding="utf-8", newline="\n").write(raw)
+        media = sorted({v for sc in doc["screens"] for x in [sc] + sc["widgets"]
+                        for k, v in x.items() if k in ("bg_image", "image", "needle_image") and v.endswith(".bin")})
+        index.append(dict(file=fname, name=title, w=1600, h=720, media=media))
+        print("www/presets/%s: %d bytes of JSON" % (fname, len(raw)))
+    open(os.path.join(PRESETS, "index.json"), "w", encoding="utf-8", newline="\n").write(json.dumps(index, indent=1) + "\n")
+
+
 def main():
     doc = {"version": 1, "signals": SIGNALS, "screens": screens()}
     check(doc)
     wide = {"version": 1, "signals": SIGNALS_WIDE, "screens": screens_wide()}
     check(wide, 1600, 720)
+    miata = strip_defaults({"version": 1, "signals": SIGNALS_MIATA, "screens": screens_miata()})
+    check(miata, 1600, 720)
+    write_presets([("miata_1600x720.json", "Miata (rusEFI, lamps)", miata)])
     comment = """#pragma once
 
 // The layout used until a saved one exists (and after "reset to built-in"). Generated by tools/mk_default_layout.py:
@@ -351,7 +587,26 @@ def main():
     if not any(e["signal"] == "boost" for e in ents):
         m = next(e for e in ents if e["signal"] == "map")
         ents.insert(ents.index(m) + 1, {**m, "signal": "boost"})
-    assert len(json.dumps(can, separators=(",", ":"))) < 4096
+    # More of the rusEFI broadcast (firmware/controllers/can/can_verbose.cpp, base 0x200, Intel):
+    #   0x200 Status: bits 32 revLimit, 35 checkEngine, 38 fan; byte 5 detected gear; bytes 6-7 trip, 0.1 km
+    #   0x201 Speeds: bytes 2-3 timing, int16 / 50 (deg); byte 4 injector duty / 2 (%)
+    #   0x202 PedalAndTps: bytes 2-3 TPS1, int16 / 100 (%)
+    #   0x205 Fueling: bytes 6-7 knock count
+    #   0x206 Fueling2: bytes 4-5 short-term fuel trim bank 1, int16 / 100 (%)
+    #   0x209 Egts: byte 0 EGT1 / 5 (deg C)
+    def ent(sig, fid, start, length, factor=1, offset=0, signed=False):
+        return {"signal": sig, "id": fid, "ext": False, "start": start, "len": length, "order": "intel",
+                "signed": signed, "factor": factor, "offset": offset, "timeout": 2000}
+    extra = [ent("cel", "0x200", 35, 1), ent("rev_limit", "0x200", 32, 1), ent("fan", "0x200", 38, 1),
+             ent("gear", "0x200", 40, 8), ent("trip", "0x200", 48, 16, 0.1),
+             ent("timing", "0x201", 16, 16, 0.02, signed=True), ent("inj_duty", "0x201", 32, 8, 0.5),
+             ent("tps", "0x202", 16, 16, 0.01, signed=True), ent("knock", "0x205", 48, 16),
+             ent("stft", "0x206", 32, 16, 0.01, signed=True), ent("egt", "0x209", 0, 8, 5)]
+    for e in extra:
+        if not any(x["signal"] == e["signal"] for x in ents):
+            ents.append(e)
+    assert len(ents) <= 24, len(ents)   # LND_CAN_MAP_MAX
+    assert len(json.dumps(can, separators=(",", ":"))) < 8192   # LND_CAN_MAP_JSON_MAX
     head = head.replace("Pressures are kPa", "\"boost\" is the field of \"map\" again (the display subtracts the atmosphere).\n// Pressures are kPa") \
         if "\"boost\"" not in head else head
     open(CAN_H, "w", encoding="utf-8", newline="\n").write(

@@ -60,6 +60,8 @@ typedef struct {
   float seg_thr[LND_LAYOUT_MAX_SEGMENTS];    // value above which the lamp is lit
   uint32_t seg_on[LND_LAYOUT_MAX_SEGMENTS];  // colour when lit
   uint32_t seg_shown;                        // lamps drawn lit now (bit mask)
+  // lamp
+  int8_t lamp_lit;                           // drawn lit (1) / unlit (0); -1 not drawn yet
 } ui_widget_t;
 
 typedef struct {
@@ -549,6 +551,77 @@ static void build_segments(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c
 // ---------------------------------------------------------------------------
 // Screen
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Lamp: a telltale, a picture or a text on a box, lit by a threshold
+// ---------------------------------------------------------------------------
+static void build_lamp(ui_screen_t *u, ui_widget_t *w, const lnd_widget_t *c)
+{
+  const lnd_lamp_t *l = &c->lamp;
+  w->lamp_lit = -1;
+  if (l->image[0] != '\0')
+  {
+    w->media[0] = lnd_media_image_load(l->image, 0);
+    if (w->media[0] != NULL)
+    {
+      // the picture as it is, centred in the widget's box
+      lv_obj_t *img = lv_image_create(u->scr);
+      lv_obj_set_clickable(img, false);
+      lv_image_set_src(img, &w->media[0]->dsc);
+      lv_obj_set_pos(img, c->x + ((int)c->w - (int)w->media[0]->dsc.header.w) / 2,
+                     c->y + ((int)c->h - (int)w->media[0]->dsc.header.h) / 2);
+      w->obj = img;
+      return;
+    }
+    ESP_LOGW(TAG, "lamp picture \"%s\" not found, drawing its text", l->image);
+  }
+  lv_obj_t *box = lv_obj_create(u->scr);
+  plain(box);
+  lv_obj_set_size(box, c->w, c->h);
+  lv_obj_set_pos(box, c->x, c->y);
+  lv_obj_set_style_radius(box, l->radius, 0);
+  lv_obj_set_style_bg_color(box, lv_color_hex(c->bg_color), 0);
+  lv_obj_set_style_border_width(box, l->border_w, 0);
+  lv_obj_set_style_border_color(box, lv_color_hex(c->color), 0);
+  w->box = box;
+  lv_obj_t *t = label(box, lnd_font_get(c->font), c->color, c->text);
+  lv_obj_center(t);
+  w->obj = t;
+}
+
+// The look of a lamp at the given opacity (lit: 255, unlit: off_opa).
+static void lamp_draw(ui_widget_t *w, lv_opa_t opa)
+{
+  if (w->box == NULL)
+  {
+    lv_obj_set_style_image_opa(w->obj, opa, 0);
+    return;
+  }
+  lv_obj_set_style_bg_opa(w->box, opa, 0);
+  lv_obj_set_style_border_opa(w->box, opa, 0);
+  lv_obj_set_style_text_opa(w->obj, opa, 0);
+}
+
+static void update_lamp(ui_widget_t *w)
+{
+  const lnd_lamp_t *l = &w->cfg->lamp;
+  float v = 0;
+  bool lit = false;
+  if (lnd_signal_get(w->sig.id, &v))  // no data: unlit
+  {
+    lit = (l->has_above && v >= l->above) || (l->has_below && v <= l->below);
+  }
+  if (lit && l->flash && ((esp_timer_get_time() / 1000 / FLASH_HALF_PERIOD_MS) & 1) != 0)
+  {
+    lit = false;
+  }
+  if (w->lamp_lit == (int8_t)lit)
+  {
+    return;  // nothing to redraw
+  }
+  w->lamp_lit = (int8_t)lit;
+  lamp_draw(w, lit ? LV_OPA_COVER : l->off_opa);
+}
+
 static void destroy_screen(ui_screen_t *u)
 {
   if (u == NULL)
@@ -639,6 +712,9 @@ static ui_screen_t *build_screen(const lnd_layout_t *layout, int index)
       break;
     case LND_WIDGET_SEGMENTS:
       build_segments(u, w, c);
+      break;
+    case LND_WIDGET_LAMP:
+      build_lamp(u, w, c);
       break;
     case LND_WIDGET_TEXT:
       build_text(u, c);
@@ -885,6 +961,9 @@ void lnd_screens_update(void)
       break;
     case LND_WIDGET_SEGMENTS:
       update_segments(w);
+      break;
+    case LND_WIDGET_LAMP:
+      update_lamp(w);
       break;
     default:
       break;

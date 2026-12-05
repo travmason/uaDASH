@@ -50,6 +50,8 @@ const DEFAULTS = {
   bar: { w: 300, h: 40, color: '#e0ff00', bg_color: '#393839', vertical: false, border_w: 3, border_color: '#ffffff', radius: 0,
          bg_opa: 0, mark_step: 0, mark_div: 1, mark_font: '26', mark_color: '#ffffff', mark_gap: 6, zone_color: false },
   segments: { w: 400, h: 24, color: '#35d07f', count: 14, gap: 4, radius: 3, start: 0, end: 0, off_color: '#2a2a2a', flash_above: 0, zone_color: false },
+  // above / below have no default: neither set means an on/off signal, lit at 1 (layout.c, parse_lamp)
+  lamp: { w: 64, h: 48, color: AMBER, bg_color: '#000000', font: '20', text: '', image: '', off_opa: 30, radius: 6, border_w: 0, flash: false },
 };
 
 // Pictures: the needles built into the firmware and the .bin files of the media partition (loaded in load()).
@@ -125,6 +127,13 @@ const SCHEMA = {
     ['ed_g_marks', [N('mark_step', 'ed_mark_step', 0, null, 'any'), N('mark_div', 'ed_mark_div', null, null, 'any'), ['mark_font', 'ed_font', 'font'],
       ['mark_color', 'ed_color', 'color'], N('mark_gap', 'ed_mark_gap', -100, 100)]],
   ],
+  lamp: [
+    ['ed_g_content', [['signal', 'ed_signal', 'signal'], N('above', 'ed_lamp_above', null, null, 'any'), N('below', 'ed_lamp_below', null, null, 'any'),
+      ['flash', 'ed_lamp_flash', 'bool'], N('off_opa', 'ed_lamp_off_opa', 0, 255)]],
+    ['ed_g_lamp_look', [['image', 'ed_lamp_image', 'image', []], ['text', 'ed_text', 'text'], ['font', 'ed_font', 'font'], ['color', 'ed_lit_color', 'color'],
+      ['bg_color', 'ed_panel_color', 'color'], N('border_w', 'ed_border_w', 0, 20), N('radius', 'ed_radius', 0, 100)]],
+    ['ed_g_size', [N('w', 'ed_width', 10, 'W'), N('h', 'ed_height', 10, 'H')]],
+  ],
   segments: [
     ['ed_g_content', [['signal', 'ed_signal', 'signal'], N('count', 'ed_count', 1, 32), ['zone_color', 'ed_seg_zone', 'bool']]],
     ['ed_g_size', [N('w', 'ed_width', 10, 'W'), N('h', 'ed_height', 4, 'H'), N('gap', 'ed_gap', 0, 50), N('radius', 'ed_radius', 0, 50)]],
@@ -162,19 +171,22 @@ const isDirty = () => serialise() !== loaded;
 // The limits of the firmware (lnd_layout_check, common/config/layout.c): beyond them the frame rate
 // is no longer comfortable. Numbers and texts have no background of their own, so over a dial the
 // disc, the scale and the picture under them would be redrawn with every change.
-const MAX_LIVE = 14, MAX_DIALS = 2;
+const MAX_LIVE = 14, MAX_DIALS = 2, MAX_LAMPS = 14;   // lamps are not live widgets: a limit of their own
+const isLive = (w) => w.type !== 'text' && w.type !== 'lamp';
 const nameDigits = (name, dflt) => { const m = /(\d+)$/.exec(name || ''); return m ? Number(m[1]) : dflt; };
 
 // The first problem of a layout: { key, screen, widget } or null.
 function layoutProblem(d) {
   for (let si = 0; si < d.screens.length; si++) {
     const ws = d.screens[si].widgets || [];
-    let live = 0, dials = 0;
+    let live = 0, dials = 0, lamps = 0;
     for (let i = 0; i < ws.length; i++) {
-      live += ws[i].type !== 'text';
+      live += isLive(ws[i]);
       dials += ws[i].type === 'dial';
+      lamps += ws[i].type === 'lamp';
       if (live > MAX_LIVE) return { key: 'ed_err_too_many', screen: si, widget: i };
       if (dials > MAX_DIALS) return { key: 'ed_err_two_dials', screen: si, widget: i };
+      if (lamps > MAX_LAMPS) return { key: 'ed_err_lamps', screen: si, widget: i };
     }
     for (let i = 0; i < ws.length; i++) {
       const w = ws[i];
@@ -183,7 +195,7 @@ function layoutProblem(d) {
       const width = w.type === 'value' ? (w.w !== undefined ? w.w : DEFAULTS.value.w) : (w.text || '').length * px * 0.6;
       const height = px * 1.25, x = w.x || 0, y = w.y || 0;
       for (const dl of ws) {
-        if (dl.type !== 'dial') continue;
+        if (dl.type !== 'dial' || dl.draw_scale === false) continue;   // no disc or scale of its own to redraw
         const r = (dl.w !== undefined ? dl.w : DEFAULTS.dial.w) / 2, cx = (dl.x || 0) + r, cy = (dl.y || 0) + r;
         const nx = Math.min(Math.max(cx, x), x + width), ny = Math.min(Math.max(cy, y), y + height);
         if ((nx - cx) ** 2 + (ny - cy) ** 2 < r * r) return { key: 'ed_err_label_dial', screen: si, widget: i };
@@ -202,7 +214,7 @@ function changed(redraw = true) {
     if (p && !layoutProblem(JSON.parse(last))) {
       doc = JSON.parse(last);
       sel = Math.min(sel, widgets().length - 1);
-      toast(t(p.key, { max: MAX_LIVE }), false);
+      toast(t(p.key, { max: p.key === 'ed_err_lamps' ? MAX_LAMPS : MAX_LIVE }), false);
       renderAll();
       return;
     }
@@ -225,7 +237,7 @@ function undo() {
 }
 
 function updateState() {
-  const live = widgets().filter((w) => w.type !== 'text').length;
+  const live = widgets().filter(isLive).length;
   $('live').textContent = t('ed_live', { n: live, max: MAX_LIVE });
   $('live').className = 'small ms-2 ' + (live >= MAX_LIVE ? 'text-warning' : 'text-muted');
   const dirty = isDirty();
@@ -433,11 +445,33 @@ function buildSegments(w) {
   return wrap;
 }
 
-const BUILD = { tile: buildTile, value: buildValue, text: buildText, dial: buildDial, bar: buildBar, segments: buildSegments };
+// Lamp: lit when the sample value meets its condition (above / below; neither: an on/off signal), else at off_opa.
+function lampLit(w, sd) {
+  const v = sampleOf(sd), a = w.above, b = w.below;
+  if (a === undefined && b === undefined) return v >= 0.5;
+  return (a !== undefined && v >= a) || (b !== undefined && v <= b);
+}
+function buildLamp(w) {
+  const g = (k) => val(w, k);
+  const sd = signalDef(w.signal);
+  const W = g('w'), H = g('h'), opa = lampLit(w, sd) ? 1 : g('off_opa') / 255;
+  const box = el('div', `width:${W}px;height:${H}px;position:relative;opacity:${opa}`);
+  const pic = g('image') ? previewImage(g('image')) : null;
+  if (pic) {
+    box.appendChild(el('img', `position:absolute;left:${(W - pic.w) / 2}px;top:${(H - pic.h) / 2}px;width:${pic.w}px;height:${pic.h}px`)).src = pic.url;
+  } else {
+    box.style.cssText += `;background:${g('bg_color')};border:${g('border_w')}px solid ${g('color')};border-radius:${g('radius')}px;` +
+      `display:flex;align-items:center;justify-content:center;box-sizing:border-box`;
+    box.appendChild(el('div', `${fontCss(g('font'))};color:${g('color')};white-space:nowrap`, w.text || ''));
+  }
+  return box;
+}
+
+const BUILD = { tile: buildTile, value: buildValue, text: buildText, dial: buildDial, bar: buildBar, segments: buildSegments, lamp: buildLamp };
 
 function widgetSize(w) {
   const g = (k) => val(w, k);
-  if (w.type === 'tile' || w.type === 'bar' || w.type === 'segments') return [g('w'), g('h')];
+  if (w.type === 'tile' || w.type === 'bar' || w.type === 'segments' || w.type === 'lamp') return [g('w'), g('h')];
   if (w.type === 'dial') return [g('w'), g('w')];
   const h = Math.round(fontPx(g('font')) * 1.2);
   if (w.type === 'value') return [g('w'), h];
@@ -795,7 +829,7 @@ $('panel').addEventListener('click', (e) => {
     if (doc.screens.length >= 8) return toast(t('ed_max_screens'), false);
     doc.screens.splice(cur + 1, 0, JSON.parse(JSON.stringify(screen()))); cur++; sel = -1; changed(); renderScreenTabs();
   } else if (act === 'sigAdd') {
-    if ((doc.signals || []).length >= 16) return toast(t('ed_max_signals'), false);
+    if ((doc.signals || []).length >= 32) return toast(t('ed_max_signals'), false);   // LND_LAYOUT_MAX_SIGNALS
     let n = 1; while (signalDef('signal' + n)) n++;
     (doc.signals = doc.signals || []).push({ name: 'signal' + n, title: 'Signal ' + n, unit: '', min: 0, max: 100, decimals: 0 });
     changed();
@@ -861,6 +895,7 @@ async function loadScreen() {
 
 async function load() {
   await loadScreen();
+  if (!presets.length) loadPresets();
   const r = await api('GET', '/api/layout');
   if (!r.ok) { toast(t('ed_err_load') + ': ' + errText(r), false); return; }
   doc = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
@@ -892,7 +927,7 @@ $('reload').onclick = () => {
 };
 $('apply').onclick = async () => {
   const bad = layoutProblem(doc);
-  if (bad) { toast(t('ed_screen') + ' ' + (bad.screen + 1) + ': ' + t(bad.key, { max: MAX_LIVE }), false); return; }
+  if (bad) { toast(t('ed_screen') + ' ' + (bad.screen + 1) + ': ' + t(bad.key, { max: bad.key === 'ed_err_lamps' ? MAX_LAMPS : MAX_LIVE }), false); return; }
   const problems = [];
   doc.screens.forEach((sc, i) => sc.widgets.forEach((w) => {
     if (w.type !== 'text' && !signalDef(w.signal)) problems.push(t('ed_skip_item', { s: i + 1, t: typeName(w.type), n: w.signal }));
@@ -903,6 +938,33 @@ $('apply').onclick = async () => {
   if (r.ok) { loaded = text; updateState(); toast(t('ed_applied')); }
   else toast(t('ed_err_apply') + ': ' + errText(r), false);
 };
+// Presets: ready layouts in the www partition (www/presets, made by tools/mk_default_layout.py), listed for the
+// size of this screen. Loading one only puts it into the editor: Apply sends it to the dash.
+let presets = [];
+async function loadPresets() {
+  try {
+    const r = await fetch('/presets/index.json', { cache: 'no-store' });
+    presets = r.ok ? (await r.json()).filter((p) => p.w === SCREEN_W && p.h === SCREEN_H) : [];
+  } catch (e) { presets = []; }
+  const sel = $('preset');
+  presets.forEach((p, i) => sel.appendChild(Object.assign(document.createElement('option'), { value: String(i), textContent: p.name })));
+  sel.style.display = presets.length ? '' : 'none';
+}
+$('preset').onchange = async (e) => {
+  const p = presets[Number(e.target.value)];
+  e.target.value = '';
+  if (!p || !confirm(t('ed_preset_confirm', { n: p.name }))) return;
+  const missing = (p.media || []).filter((n) => !mediaFiles.includes(n));
+  if (missing.length && !confirm(t('ed_preset_missing', { list: missing.join(', ') }))) return;
+  const r = await fetch('/presets/' + encodeURIComponent(p.file), { cache: 'no-store' });
+  if (!r.ok) { toast(t('ed_err_load'), false); return; }
+  doc = await r.json();
+  cur = 0; sel = -1;
+  changed();
+  renderAll();
+  toast(t('ed_preset_loaded'));
+};
+
 $('reset').onclick = async () => {
   if (!confirm(t('ed_confirm_reset'))) return;
   const r = await api('POST', '/api/layout/reset');

@@ -3,6 +3,7 @@
 #include "board.h"
 #include "conf.h"
 #include "settings.h"
+#include "signals.h"
 #include "ui_task.h"
 #include "webcfg_task.h"
 
@@ -37,9 +38,68 @@ static void apply_pin(int pin)
   }
 }
 
+// ---------------------------------------------------------------------------
+// Lamp inputs (the car's lamp circuits through optocouplers, board.h LND_LAMP_INPUTS): sampled every tick
+// (10 ms), a change has to hold for LAMP_DEBOUNCE samples. Quick enough to follow a flasher exactly - an
+// indicator on the dash blinks with the lamp, not on a timer of its own - slow enough to ignore the spikes
+// a car's wiring is full of. As in p4_production_test.
+// ---------------------------------------------------------------------------
+#define LAMP_DEBOUNCE 3
+#define LAMP_MAX 8
+
+static struct {
+  int id;          // signal
+  bool state;      // debounced
+  uint8_t count;   // samples the raw level has differed from state
+} s_lamp[LAMP_MAX];
+static int s_lamp_n;
+
+static void lamps_init(void)
+{
+  s_lamp_n = lnd_board_lamp_input_count();
+  if (s_lamp_n > LAMP_MAX)
+  {
+    s_lamp_n = LAMP_MAX;
+  }
+  for (int i = 0; i < s_lamp_n; i++)
+  {
+    s_lamp[i].id = lnd_signal_register(lnd_board_lamp_input_signal(i), 0, 1);
+    lnd_signal_set_timeout(s_lamp[i].id, 0);   // a wire, not a bus: never "no data"
+    lnd_signal_sim_exempt(s_lamp[i].id);       // the demo generator leaves the real lamps alone
+    s_lamp[i].state = lnd_board_lamp_input_on(i);
+  }
+  if (s_lamp_n > 0)
+  {
+    ESP_LOGI(TAG, "%d lamp inputs", s_lamp_n);
+  }
+}
+
+static void lamps_step(void)
+{
+  for (int i = 0; i < s_lamp_n; i++)
+  {
+    const bool raw = lnd_board_lamp_input_on(i);
+    if (raw != s_lamp[i].state && ++s_lamp[i].count >= LAMP_DEBOUNCE)
+    {
+      s_lamp[i].state = raw;
+      s_lamp[i].count = 0;
+    }
+    else if (raw == s_lamp[i].state)
+    {
+      s_lamp[i].count = 0;
+    }
+    // written every pass: a "demo off" or a CAN table change wipes the values, this puts them back at once
+    if (s_lamp[i].id >= 0)
+    {
+      lnd_signal_set(s_lamp[i].id, s_lamp[i].state ? 1.0f : 0.0f);
+    }
+  }
+}
+
 static void buttons_task(void *arg)
 {
   (void)arg;
+  lamps_init();
   TickType_t last = xTaskGetTickCount();
   uint32_t held_ms = 0;
   uint32_t high_ms = 0;      // how long the pin has been high without a break (saturates)
@@ -54,6 +114,7 @@ static void buttons_task(void *arg)
   while (1)
   {
     vTaskDelayUntil(&last, pdMS_TO_TICKS(LND_BUTTONS_TICK_MS));
+    lamps_step();
 
     if (settings_gen != lnd_settings_generation())
     {

@@ -356,6 +356,18 @@
 // as in the p4_production_test project; another free GPIO can be set from the web page.
 #define LND_BTN_BOOT_PIN    GPIO_NUM_14
 
+// Lamp inputs: the car's lamp circuits through optocouplers (one channel each, PC817 or similar) on the
+// EXT1 header, as in the p4_production_test project. The pin sits high on its pull-up and goes low while
+// the lamp is on. Each becomes a signal (0 / 1) for the lamp widgets; GPIO47 / 48 (EXT1 19 / 20) are free.
+#define LND_LAMP_INPUTS                                                            \
+  {                                                                                \
+    {GPIO_NUM_17, "turn_l"},       /* left indicator, EXT1 pin 11 */               \
+    {GPIO_NUM_18, "turn_r"},       /* right indicator, EXT1 pin 12 */              \
+    {GPIO_NUM_19, "headlights"},   /* headlights, EXT1 pin 13 */                   \
+    {GPIO_NUM_33, "high_beam"},    /* high beam, EXT1 pin 16 */                    \
+    {GPIO_NUM_46, "brake_sw"},     /* handbrake / brake warning switch, EXT1 18 */ \
+  }
+
 // OLIMEX_P4_PC end
 
 #else
@@ -428,6 +440,18 @@ esp_lcd_panel_handle_t lnd_board_lcd_panel(void);
 // is down at (x, y), screen px.
 bool lnd_board_touch_present(void);
 bool lnd_board_touch_read(int *x, int *y);
+
+// Lamp inputs (LND_LAMP_INPUTS of the board; none on the S3 boards): the number of them, and for each the
+// signal it feeds and whether its lamp is on right now (not debounced; the pins are set up by lnd_board_init).
+typedef struct {
+  gpio_num_t gpio;
+  const char *signal;
+} lnd_lamp_input_t;
+int lnd_board_lamp_input_count(void);
+const char *lnd_board_lamp_input_signal(int i);
+bool lnd_board_lamp_input_on(int i);
+void lnd_board_lamp_inputs_init(void);       // called by lnd_board_init
+bool lnd_board_lamp_input_pin(int gpio);     // the pin is a lamp input (refused for the button)
 
 // 1 when the backlight can be dimmed. The Waveshare 5" has only the on/off switch (EXIO2 of the CH422G),
 // no brightness control: swipes, the button and the web page leave the brightness alone there.

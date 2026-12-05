@@ -1,0 +1,21 @@
+[
+ {
+  "file": "miata_1600x720.json",
+  "name": "Miata (rusEFI, lamps)",
+  "w": 1600,
+  "h": 720,
+  "media": [
+   "miata_road.bin",
+   "tt_brake.bin",
+   "tt_cel.bin",
+   "tt_charge.bin",
+   "tt_coolant.bin",
+   "tt_fuel.bin",
+   "tt_high_beam.bin",
+   "tt_low_beam.bin",
+   "tt_oil.bin",
+   "tt_turn_l.bin",
+   "tt_turn_r.bin"
+  ]
+ }
+]

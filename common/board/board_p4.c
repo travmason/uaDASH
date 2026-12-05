@@ -190,6 +190,7 @@ static esp_err_t hdmi_init(void)
 void lnd_board_init(void)
 {
   lnd_board_btn_set_pin(LND_BTN_BOOT_PIN);
+  lnd_board_lamp_inputs_init();
   ESP_ERROR_CHECK(i2c_bus_init());
   // Without a display nothing else is useful, so a failure here stops the start (the reason is logged).
   ESP_ERROR_CHECK(hdmi_init());
@@ -354,6 +355,10 @@ bool lnd_board_pin_reserved(int gpio)
   if (gpio < 0 || gpio > 54)
   {
     return true;  // there is no such GPIO
+  }
+  if (lnd_board_lamp_input_pin(gpio))
+  {
+    return true;  // a lamp input
   }
   if (gpio == 24 || gpio == 25)
   {

@@ -151,7 +151,7 @@ LAYOUT_DEFAULT_H = os.path.join(ROOT, "common", "config", "layout_default.h")
 CAN_MAP_DEFAULT_H = os.path.join(ROOT, "common", "config", "can_map_default.h")
 
 LAYOUT_JSON_MAX = 16384    # LND_LAYOUT_JSON_MAX
-CAN_MAP_JSON_MAX = 4096    # LND_CAN_MAP_JSON_MAX
+CAN_MAP_JSON_MAX = 8192    # LND_CAN_MAP_JSON_MAX
 CAN_MAP_MAX = 24           # LND_CAN_MAP_MAX
 MAX_SCREENS = 8            # LND_UI_MAX_SCREENS
 BRIGHTNESS_MIN = 5         # LND_BRIGHTNESS_MIN_PCT
@@ -213,7 +213,8 @@ def layout_is_valid(text):
 
 MAX_LIVE = 14    # LND_LAYOUT_MAX_LIVE
 MAX_DIALS = 2    # LND_LAYOUT_MAX_DIALS
-MAX_WIDGETS = 24
+MAX_LAMPS = 14   # LND_LAYOUT_MAX_LAMPS
+MAX_WIDGETS = 32
 
 
 def _font_px(name, dflt):
@@ -226,12 +227,15 @@ def layout_problem(text):
     data = json.loads(text)
     for sc in [s for s in data["screens"] if isinstance(s, dict)][:MAX_SCREENS]:
         widgets = [w for w in (sc.get("widgets") or []) if isinstance(w, dict)][:MAX_WIDGETS]
-        live = dials = 0
+        live = dials = lamps = 0
         for i, w in enumerate(widgets):
-            live += w.get("type") != "text"
+            live += w.get("type") not in ("text", "lamp")
             dials += w.get("type") == "dial"
+            lamps += w.get("type") == "lamp"
             if live > MAX_LIVE or dials > MAX_DIALS:
                 return "Too many widgets: up to %d live ones and %d dials per screen" % (MAX_LIVE, MAX_DIALS)
+            if lamps > MAX_LAMPS:
+                return "Too many lamps: up to %d per screen" % MAX_LAMPS
         for w in widgets:
             if w.get("type") not in ("value", "text"):
                 continue
@@ -240,8 +244,8 @@ def layout_problem(text):
             height = px * 1.25
             x, y = w.get("x", 0), w.get("y", 0)
             for d in widgets:
-                if d.get("type") != "dial":
-                    continue
+                if d.get("type") != "dial" or d.get("draw_scale") is False:
+                    continue   # a dial without its own scale has nothing to redraw under a number
                 r = d.get("w", 460) / 2.0
                 cx, cy = d.get("x", 0) + r, d.get("y", 0) + r
                 nx, ny = min(max(cx, x), x + width), min(max(cy, y), y + height)

@@ -34,6 +34,9 @@
 //   "dial"      a round scale with coloured zones, a needle and, optionally, a number in the middle
 //   "bar"       a horizontal or vertical bar filling with the value, with scale marks beside it
 //   "segments"  a row of lamps (shift light) lighting up with the value
+//   "lamp"      a telltale: a picture ("image", a .bin of the media partition) or a text on a box, lit while
+//               the signal is at or above "above" (default 0.5: an on/off signal) or at or below "below";
+//               unlit it is drawn at "off_opa" (0..255, 0 - hidden); "flash": lit, it blinks
 //   "value"     just the number
 //   "text"      a static label
 // Every widget can leave out any field: it takes the default of its type (the defaults are
@@ -48,7 +51,7 @@
 
 #define LND_LAYOUT_MAX_ZONES 4
 #define LND_LAYOUT_MAX_LABELS 16
-#define LND_LAYOUT_MAX_SIGNALS 16 // <= LND_SIGNAL_MAX_COUNT (common/signals)
+#define LND_LAYOUT_MAX_SIGNALS 32 // <= LND_SIGNAL_MAX_COUNT (common/signals)
 #define LND_LAYOUT_MAX_SEGMENTS 32
 #define LND_FONT_NAME_LEN 32  // a built-in font name, or the file name of a font of the media partition
 #define LND_MEDIA_NAME_LEN 32  // a file name in the media partition (up to 31 characters)
@@ -60,6 +63,7 @@ typedef enum {
   LND_WIDGET_TEXT,
   LND_WIDGET_BAR,
   LND_WIDGET_SEGMENTS,
+  LND_WIDGET_LAMP,
 } lnd_widget_type_t;
 
 typedef enum {
@@ -175,6 +179,15 @@ typedef struct {
 } lnd_segments_t;
 
 typedef struct {
+  bool has_above, has_below;   // which of the conditions are set (neither: above 0.5)
+  float above, below;          // lit while value >= above, or value <= below
+  uint8_t off_opa;             // unlit: 0..255 of the lit look (0 - hidden)
+  uint8_t radius, border_w;    // the box of a text lamp
+  bool flash;                  // lit, it blinks
+  char image[LND_MEDIA_NAME_LEN];  // a .bin of the media partition; empty - the text on a box
+} lnd_lamp_t;
+
+typedef struct {
   lnd_widget_type_t type;
   int16_t x, y;
   uint16_t w, h;     // dial: w is the diameter; value: w is the text width
@@ -193,6 +206,7 @@ typedef struct {
     lnd_dial_t dial;
     lnd_bar_t bar;
     lnd_segments_t seg;
+    lnd_lamp_t lamp;
   };
 } lnd_widget_t;
 
@@ -225,11 +239,13 @@ void lnd_layout_init(void);
 void lnd_layout_copy(lnd_layout_t *out);
 
 // What a layout is refused for (lnd_layout_check). Texts and numbers have no background of their
-// own: over a dial the disc, the scale and the picture under them would be redrawn with every number.
+// own: over a dial the disc, the scale and the picture under them would be redrawn with every number
+// (not over a dial with "draw_scale": false - it has none of those).
 typedef enum {
   LND_LAYOUT_OK = 0,
   LND_LAYOUT_TOO_MANY,       // more than LND_LAYOUT_MAX_LIVE live widgets on a screen
   LND_LAYOUT_TOO_MANY_DIALS, // more than LND_LAYOUT_MAX_DIALS dials on a screen
+  LND_LAYOUT_TOO_MANY_LAMPS, // more than LND_LAYOUT_MAX_LAMPS lamps on a screen
   LND_LAYOUT_LABEL_OVER_DIAL // a value or text widget overlaps a dial
 } lnd_layout_problem_t;
 
