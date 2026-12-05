@@ -6,6 +6,7 @@
 #include <esp_lcd_panel_rgb.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_io_i2c.h>
+#include <esp_lcd_touch.h>
 #include <esp_lcd_touch_gt911.h>
 #include <driver/i2c_master.h>
 #include <driver/ledc.h>
@@ -41,9 +42,27 @@ esp_lcd_panel_handle_t lnd_board_lcd_panel(void)
   return s_panel;
 }
 
-esp_lcd_touch_handle_t lnd_board_touch(void)
+bool lnd_board_touch_present(void)
 {
-  return s_tp;
+  return s_tp != NULL;
+}
+
+bool lnd_board_touch_read(int *x, int *y)
+{
+  // A failed read counts as "no finger".
+  if (s_tp == NULL || esp_lcd_touch_read_data(s_tp) != ESP_OK)
+  {
+    return false;
+  }
+  esp_lcd_touch_point_data_t p;
+  uint8_t n = 0;
+  if (esp_lcd_touch_get_data(s_tp, &p, &n, 1) != ESP_OK || n == 0)
+  {
+    return false;
+  }
+  *x = p.x;
+  *y = p.y;
+  return true;
 }
 
 static esp_err_t i2c_bus_init(void)

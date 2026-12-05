@@ -25,3 +25,7 @@ CONFIG_LV_COLOR_DEPTH_24=y
 # Ethernet (the web interface, tasks/webcfg/net_eth.c): without a DHCP server - a laptop on a direct
 # cable - take a link-local 169.254.x.x address after two DHCP probes, as the laptop does.
 CONFIG_LWIP_AUTOIP=y
+
+# USB host (the touch panel, common/board/usb_touch_p4.c): the board's four USB-A sockets are all behind
+# its FE1.1s hub.
+CONFIG_USB_HOST_HUBS_SUPPORTED=y

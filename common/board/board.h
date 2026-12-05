@@ -17,14 +17,12 @@
 #include <driver/gpio.h>
 #include <stdbool.h>
 #include <esp_lcd_types.h>
-#include <esp_lcd_touch.h>
 
 #if (defined(JC8048W550C) + defined(WAVESHARE_S3_LCD7) + defined(WAVESHARE_S3_LCD5) + defined(Sunton_S3_LCD7) + defined(OLIMEX_P4_PC)) != 1
 #error "Exactly one board must be selected: idf.py -D NDASH_BOARD=<JC8048W550C|WAVESHARE_S3_LCD7|WAVESHARE_S3_LCD5|Sunton_S3_LCD7|OLIMEX_P4_PC> build"
 #endif
 
 #include <esp_lcd_types.h>
-#include <esp_lcd_touch.h>
 
 #ifdef JC8048W550C
 
@@ -335,7 +333,7 @@
 #define LND_SD_LDO_CHAN     4
 #define LND_SD_FREQ_KHZ     20000
 
-// The USB hub's reset line (the panel's touch is a USB HID device behind it, not supported yet).
+// The USB hub's reset line. The panel's touch is a USB HID device behind the hub (usb_touch_p4.c).
 #define LND_USB_HUB_RST_PIN GPIO_NUM_21
 
 // Ethernet: the P4's EMAC in RMII mode to an IP101 PHY (address 1), the PHY's 50 MHz clock into GPIO50.
@@ -421,10 +419,15 @@ extern "C" {
 // ui task.
 void lnd_board_init(void);
 
-// Handles for esp_lvgl_port. The touch handle is NULL if the controller did not
-// answer (the UI then simply has no touch).
+// The panel handle for esp_lvgl_port.
 esp_lcd_panel_handle_t lnd_board_lcd_panel(void);
-esp_lcd_touch_handle_t lnd_board_touch(void);
+
+// Touch, for the gestures (tasks/touch). lnd_board_touch_present(): false when there is none - on the S3
+// boards the GT911 did not answer (the UI then simply has no touch); on the P4 board it is true as long as
+// the USB host runs, the panel can be plugged in any time. lnd_board_touch_read(): one read, true - a finger
+// is down at (x, y), screen px.
+bool lnd_board_touch_present(void);
+bool lnd_board_touch_read(int *x, int *y);
 
 // 1 when the backlight can be dimmed. The Waveshare 5" has only the on/off switch (EXIO2 of the CH422G),
 // no brightness control: swipes, the button and the web page leave the brightness alone there.

@@ -7,3 +7,13 @@ dependencies:
     version: "^0.2.1"
     rules:
       - if: "target == esp32p4"
+  # USB host (on ESP-IDF v6 a registry component) and HID class driver: the P4 board's touch panel
+  # (usb_touch_p4.c). 1.6 has usb_host_config_t.fsls_only and the P4 disconnect fixes.
+  espressif/usb:
+    version: "^1.6.1"
+    rules:
+      - if: "target == esp32p4"
+  espressif/usb_host_hid:
+    version: "^1.2.1"
+    rules:
+      - if: "target == esp32p4"
