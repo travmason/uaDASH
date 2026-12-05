@@ -27,7 +27,7 @@ and screens are switched with swipes.
 | 🚌 | CAN (TWAI) reception with the rusEFI preset, signal table with zones and timeouts, web sniffer, demo generator |
 | 🧪 | **Bench**: rusEFI test commands from the web (coils, injectors, fuel pump, fans, relays, engine start/stop); sent at once, but refused while the engine is running; the table is editable |
 | 💾 | **Log** to microSD in the MegaLogViewer format (`.mlg`), 20 Hz, all layout signals; start manually, at power-on or by a condition; download and delete on the "Logs" page |
-| 📶 | Wi-Fi access point on a long press of the button; the web interface is phone-friendly (tab bar), RU/EN |
+| 📶 | Wi-Fi access point on a long press of the button (Ethernet on the ESP32-P4 board); the web interface is phone-friendly (tab bar), RU/EN |
 | 🔄 | Firmware and web-interface update via `/ota`, rollback of a failed update |
 
 ## What it looks like
@@ -73,11 +73,19 @@ board in the p4_production_test project; **this firmware itself has not been tri
 - **Display:** two full RGB888 frame buffers swapped at VSYNC, as on the S3 boards (rev 1.x cannot send RGB565 over
   HDMI). HDMI timing
   1600×720 at 60 Hz; if the panel does not lock onto it, set `LND_HDMI_TIMING` in `board.h` to the vendor timing (55.8 Hz).
-- **In this build:** display, CAN (EXT1 pins 9/10: GPIO15 TX, GPIO16 RX), the BOOT button (GPIO35), microSD logging (4-bit SDMMC).
-- **Not yet:** the ESP32-P4 has **no Wi-Fi**, so there is no web interface, no `/ota` page and no access point on this
-  board for now (the web interface over the board's Ethernet is the next step). Touch (the panel's USB HID) is not
-  supported yet. The built-in layout is made for 800×480 and sits in the top-left corner of the 1600×720 screen until a
-  layout for the wide panel exists. No brightness control (the monitor has its own).
+- **In this build:** display, CAN (EXT1 pins 9/10: GPIO15 TX, GPIO16 RX), microSD logging (4-bit SDMMC), and the
+  **web interface over Ethernet** (all pages and `/ota`, as over Wi-Fi on the S3 boards).
+- **Web interface:** the ESP32-P4 has no Wi-Fi, so the pages are served on the board's Ethernet port, up from power-on
+  (there is no access point to bring up). Plug the dash into a router, or straight into a laptop: with a DHCP server it
+  takes an address from it, without one (a direct cable) it gives itself a link-local `169.254.x.x` address after a few
+  seconds, as the laptop does. The address is shown on the screen for a while each time it changes, and the corner badge
+  says `LAN` while there is one.
+- **Button:** the board's BOOT button (GPIO35) is also the Ethernet's TXD1, so it cannot be read once Ethernet runs —
+  do not press it while the dash runs. Wire an external button between **GPIO14** (EXT1 header) and GND instead (hold
+  10 s: clear a forgotten settings password); another free GPIO can be set on the Home page.
+- **Not yet:** touch (the panel's USB HID). The built-in layout is made for 800×480 and sits in the top-left corner of the
+  1600×720 screen; the layout editor works at 1600×720, so the screens can be widened there. No brightness control (the
+  monitor has its own).
 
 - **CAN transceiver**: 3.3 V (SN65HVD230 or TJA1051T/3) on the CAN pins of the board; on the Waveshare 7" the
   board already has one, the pins are `LND_CAN_RX_PIN` / `LND_CAN_TX_PIN` in `common/board/board.h`.

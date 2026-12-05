@@ -11,7 +11,7 @@ the /ota page from tasks/webcfg/ota_page.h, and the validation of layout, CAN ta
 settings follows the C code, so what the mock refuses the board refuses too.
 
 Run:
-    python tools/webtest/mock_server.py [port] [--password PASSWORD]   (default port 8088)
+    python tools/webtest/mock_server.py [port] [--password PASSWORD] [--p4]   (default port 8088)
 
 --password turns the settings password on, as if it were set on the board, so the
 password prompt can be tried.
@@ -349,13 +349,20 @@ def can_status_payload():
             "tx_err": 0, "rx_err": 0, "bus_err": 0, "busoff": 0}
 
 
+# --p4: answer as the ESP32-P4 board (1600x720 screen, Ethernet, no /api/wifi).
+P4 = False
+
+
 def status_payload():
     payload = {
         "fw_version": FW_VERSION,
         "board": "MOCK",
         "uptime_s": int(time.time() - START_TIME),
         "reset_reason": 1,  # esp_reset_reason(): 1 - power-on
-        "ap_clients": 1,
+        "ap_clients": 0 if P4 else 1,
+        "screen": {"w": 1600, "h": 720} if P4 else {"w": 800, "h": 480},
+        "net": "ethernet" if P4 else "wifi",
+        "addr": "192.168.1.50" if P4 else "",
         "heap": {"int_free": 118000, "int_min": 92000, "int_block": 61000, "psram_free": 2400000, "psram_min": 2300000},
     }
     if state["www_update"]:
@@ -883,6 +890,10 @@ def main():
             sys.exit("--password needs a value")
         state["auth_password"] = args[i + 1]
         del args[i:i + 2]
+    global P4
+    if "--p4" in args:
+        args.remove("--p4")
+        P4 = True
     port = int(args[0]) if args else 8088
 
     if not os.path.isdir(WWW_DIR):

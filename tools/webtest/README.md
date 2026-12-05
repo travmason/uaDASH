@@ -7,6 +7,7 @@ firmware build, no CAN bus.
 python tools/webtest/mock_server.py            # http://localhost:8088/
 python tools/webtest/mock_server.py 8090       # another port
 python tools/webtest/mock_server.py --password test1234   # as if a settings password were set
+python tools/webtest/mock_server.py --p4                  # as the ESP32-P4 board: 1600x720 screen, Ethernet
 ```
 
 Pages: `/` (status, brightness), `/layout.html` (screens), `/can.html` (settings, table, sniffer),

@@ -352,7 +352,7 @@ bool lnd_board_pin_reserved(int gpio)
   {
     return true;  // USB-Serial-JTAG (the console)
   }
-  if (gpio == 34 || gpio == 36 || gpio == 37 || gpio == 38)
+  if (gpio == 36 || gpio == 37 || gpio == 38)
   {
     return true;  // strapping pins; 37/38 are also UART0, the other console
   }
@@ -360,6 +360,9 @@ bool lnd_board_pin_reserved(int gpio)
       LND_CAN_RX_PIN, LND_CAN_TX_PIN, LND_I2C_PIN_SDA, LND_I2C_PIN_SCL, LND_SD_PIN_PWR,
       39, 40, 41, 42, 43, 44,  // SDMMC slot 0: D0-D3, CLK, CMD
       LND_USB_HUB_RST_PIN,
+      // Ethernet (RMII, SMI, PHY reset); 34/35 are strapping pins too, 35 the BOOT button
+      LND_ETH_PIN_PHY_RST, LND_ETH_PIN_MDC, LND_ETH_PIN_MDIO, LND_ETH_PIN_REF_CLK, LND_ETH_PIN_TX_EN,
+      LND_ETH_PIN_TXD0, LND_ETH_PIN_TXD1, LND_ETH_PIN_CRS_DV, LND_ETH_PIN_RXD0, LND_ETH_PIN_RXD1,
   };
   for (size_t i = 0; i < sizeof(used) / sizeof(used[0]); i++)
   {
